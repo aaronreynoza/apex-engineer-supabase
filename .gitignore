@@ -1,0 +1,10 @@
+datalogs/*
+!datalogs/.gitkeep
+node_modules/
+.env
+.env.*
+!.env.example
+.svelte-kit/
+build/
+dist/
+.openrig/
