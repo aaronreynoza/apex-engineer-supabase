@@ -65,14 +65,16 @@
 	const chart = $derived.by(() => {
 		const laps = chartLaps;
 		if (!laps.length) return null;
-		const times = laps.map((l) => l.lap_time_s);
+		// Scale on clean laps (within 107%): a standing-start or spin lap would flatten everything else.
+		const cleanTimes = laps.filter((l) => l.is_clean).map((l) => l.lap_time_s);
+		const times = cleanTimes.length ? cleanTimes : laps.map((l) => l.lap_time_s);
 		const best = Math.min(...times);
 		const worst = Math.max(...times);
 		const span = Math.max(0.5, worst - best);
-		const W = 560, H = 150, left = 44, bottom = 22, top = 10;
+		const W = 560, H = 156, left = 64, bottom = 22, top = 24;
 		const bw = Math.min(46, (W - left - 10) / laps.length - 8);
 		const bars = laps.map((l, i) => {
-			const h = 12 + ((l.lap_time_s - best) / span) * (H - top - bottom - 12);
+			const h = 12 + Math.min(1, (l.lap_time_s - best) / span) * (H - top - bottom - 12);
 			const x = left + 6 + i * ((W - left - 10) / laps.length);
 			return { x, y: H - bottom - h, h, w: bw, lap: l, best: l.lap_time_s === best };
 		});
@@ -86,6 +88,11 @@
 	}
 	function num(v: number | null | undefined, digits = 0, unit = '') {
 		return v === null || v === undefined ? '–' : `${Number(v).toFixed(digits)}${unit}`;
+	}
+	function brakeText(m: number | null | undefined) {
+		if (m === null || m === undefined) return 'no brake zone';
+		if (Math.abs(m) <= 2) return 'same brake point';
+		return m > 0 ? `brakes ${m} m later` : `brakes ${-m} m earlier`;
 	}
 	function signed(v: number | null | undefined, digits = 0, unit = '') {
 		if (v === null || v === undefined) return '–';
@@ -145,7 +152,7 @@
 					<svg viewBox={`0 0 ${chart.W} ${chart.H}`} class="lapchart" role="img" aria-label="Lap times">
 						<line x1={chart.left} x2={chart.W - 4} y1={chart.H - chart.bottom} y2={chart.H - chart.bottom} class="axis" />
 						<text x={chart.left - 6} y={chart.H - chart.bottom} class="tick" text-anchor="end">{fmtLap(chart.best)}</text>
-						<text x={chart.left - 6} y={14} class="tick" text-anchor="end">+{(chart.worst - chart.best).toFixed(2)}</text>
+						<text x={chart.left - 6} y={22} class="tick" text-anchor="end">+{(chart.worst - chart.best).toFixed(2)} s</text>
 						{#each chart.bars as b}
 							<rect x={b.x} y={b.y} width={b.w} height={b.h} rx="3"
 								class={b.best ? 'bar best' : b.lap.is_clean ? 'bar' : 'bar dirty'} />
@@ -155,7 +162,7 @@
 							<text x={b.x + b.w / 2} y={chart.H - 7} class="tick" text-anchor="middle">L{b.lap.lap_number}</text>
 						{/each}
 					</svg>
-					<p class="note">Bars grow with time lost to the best lap. Grey: outside 107% of best (not used for corner stats).</p>
+					<p class="note">Bars grow with time lost to the best lap, scaled to the clean laps. Grey: outside 107% of best (bar capped, not used for corner stats).</p>
 				{:else}
 					<div class="eng-empty small">No valid laps to chart.</div>
 				{/if}
@@ -195,7 +202,7 @@
 									<td class="did">
 										{#if c.gain_s < 0.03}<span class="muted">best lap was already fastest here</span>
 										{:else}
-											{signed(c.vs_fastest.brake_later_m, 0, ' m brake')},
+											{brakeText(c.vs_fastest.brake_later_m)},
 											{signed(c.vs_fastest.min_speed_kmh, 1, ' km/h min')},
 											{signed(c.vs_fastest.exit_speed_kmh, 1, ' exit')}{#if isBike && c.vs_fastest.lean_deg !== null}, {signed(c.vs_fastest.lean_deg, 1, '° lean')}{/if}
 										{/if}
