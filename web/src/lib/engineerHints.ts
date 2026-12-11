@@ -74,7 +74,7 @@ export function consistencyNote(c: ReportCorner, lang: Lang): string {
 }
 
 export type ReportForSummary = {
-	session: { vehicle_type: 'car' | 'motorcycle' };
+	session: { vehicle_type: string };
 	best_lap: { lap_number: number; lap_time_s: number } | null;
 	ideal_lap: { ideal_lap_time_s: number; gain_s: number } | null;
 	consistency: { clean_laps: number; lap_time_stddev_s: number | null };
@@ -111,8 +111,9 @@ export function reportSummary(r: ReportForSummary, lang: Lang): string[] {
 			: `Bike log: braking inferred from deceleration, lean from lateral g; max lean ${max}°.`);
 	} else if (corners.length) {
 		const g = corners.map((c) => c.braking?.peak_decel_g_avg).filter(has);
-		if (g.length) out.push(es ? `Registro de auto: frenada pico promedio ${f(g.reduce((a, b) => a + b, 0) / g.length, 2)} g en las zonas de frenado.`
-			: `Car log: average peak braking ${f(g.reduce((a, b) => a + b, 0) / g.length, 2)} g in the braking zones.`);
+		const kart = r.session?.vehicle_type === 'kart';
+		if (g.length) out.push(es ? `Registro de ${kart ? 'kart' : 'auto'}: frenada pico promedio ${f(g.reduce((a, b) => a + b, 0) / g.length, 2)} g en las zonas de frenado.`
+			: `${kart ? 'Kart' : 'Car'} log: average peak braking ${f(g.reduce((a, b) => a + b, 0) / g.length, 2)} g in the braking zones.`);
 	}
 	return out;
 }
