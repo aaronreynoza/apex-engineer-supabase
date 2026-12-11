@@ -58,6 +58,18 @@ try:
         try: ok=e is True or json.loads(t) is not None
         except Exception: ok=False
         check(f"{nm} biggest call is valid JSON or isError ({len(t)} chars)",ok)
+    # vehicle types: kart / car / bike come from sessions.vehicle_type (009000) and the tools use it (010000)
+    vt={x["source_file"]:x for x in sess}
+    kart=vt.get("aim-sample-official-test.xrk",{}); bike=vt.get("aim-streettriple-jb-0058.xrk",{})
+    check("list_sessions: official AIM sample is a kart",kart.get("vehicle_type")=="kart")
+    e,t=call(td,"session_engineer_report",{"session_id":kart.get("session_id")}); d=json.loads(t) if not e else {}
+    check("kart report: session.vehicle_type kart",(d.get("session") or {}).get("vehicle_type")=="kart")
+    check("kart report: no corner lean",not any(c.get("lean_deg") or (c.get("best_lap") or {}).get("max_lean_deg") for c in d.get("corners") or []))
+    check("kart report: summary says Kart log","Kart log" in json.dumps(d.get("summary")))
+    # cross-vehicle: the MCP compare_laps takes one session, so kart vs bike goes through lap_delta (lap uuids)
+    lid=lambda sid: http("GET",URL+f"/rest/v1/laps?select=id&session_id=eq.{sid}&lap_number=eq.2",td)[1][0]["id"]
+    e,t=call(td,"lap_delta",{"lap_a_id":lid(kart["session_id"]),"lap_b_id":lid(bike["session_id"])})
+    check("lap_delta kart vs bike is refused (error), not a trace",e is True or "error" in t[:200].lower())
     # validation
     check("non-uuid rejected",call(td,"get_lap_summary",{"session_id":"x'; drop table sessions;--"})[0] is True)
     check("lap out of range rejected",call(td,"compare_laps",{"session_id":sid,"lap_a":0,"lap_b":99})[0] is True)

@@ -72,6 +72,43 @@ These are the results the tools return on the hosted project (the same SQL funct
 
 More questions with full results: [`DEMO_QUESTIONS.md`](DEMO_QUESTIONS.md).
 
+## Verified with real clients (2026-12-11)
+
+**Claude Code**, added with the one-liner below (demo user token), then asked headless in Spanish:
+```bash
+claude -p "En la sesión de la moto en El Jabalí, ¿dónde pierde tiempo la vuelta 5 frente a la mejor vuelta? Dame las 3 curvas principales con números y qué cambiar." \
+  --allowedTools "mcp__race-engineer__*"
+```
+Claude called `list_sessions` → `compare_laps(session, lap_a=6, lap_b=5)` → `get_lap_summary` → `corner_report`
+(6 turns, about $0.33) and answered in Spanish (abridged):
+
+> **Vuelta 5 frente a la mejor (vuelta 6): El Jabalí, Street Triple.** La vuelta 5 marcó 1:45.836, 1.843 s más que la
+> vuelta 6 (1:43.993). Casi toda la diferencia sale entre los 500 m y los 1500 m (T1 a T4).
+>
+> **1. T1: pierdes 0.447 s.** Frenaste 20 m antes (413 m contra 433 m). Mínima 86.7 contra 92.0 km/h; salida 99.1
+> contra 113.1 km/h, y eso te cuesta toda la recta hasta T2. *Qué cambiar:* frena a los 433 m y entra con unos 92 km/h;
+> el punto de frenada varía ±14 m entre vueltas, elige una referencia fija.
+>
+> **2. T4: pierdes 0.411 s.** Mínima 3.6 km/h menor (73.6 contra 77.2). En la vuelta 6 no se detectó un punto de
+> frenada claro para T4, por eso no te doy un metro exacto.
+>
+> **3. T3: pierdes 0.307 s.** 5.2° menos de inclinación (49.9° contra 55.1°) y 4.8 km/h menos de mínima. Ya llegaste a
+> 55° aquí en la vuelta 6: hay margen.
+>
+> **Lo que la vuelta 5 hizo mejor:** T8, 0.286 s más rápido que la vuelta 6. Nota: la moto no tiene sensores de freno
+> ni de acelerador; los puntos de frenada salen de la deceleración (±5 m).
+
+Every number above comes from a tool result. The same question in English gets the same numbers in English.
+
+**Claude Desktop path**: `mcp-remote` 0.18.1 driven over stdio exactly as Claude Desktop runs it (config below):
+initialize (protocol 2025-06-18) → notifications/initialized → tools/list (7 tools) → tools/call `list_sessions`
+(6 sessions) all go through the bridge with the static `Authorization` header; no OAuth prompt while the token is valid.
+
+**Access control**: `supabase/tests/mcp_rls_proof.py` signs up two throwaway users, gives each a private copy of a real
+session, and checks through all 7 tools that each sees the shared sessions plus their own, and nothing of the other's
+(19/19, users and copies removed afterwards). `supabase/tests/mcp_function.sh` covers auth, protocol, validation, vehicle
+types and size limits (30/30).
+
 ## Connect it
 
 You need a Supabase **access token** for your account (it expires after **1 hour**). The easiest way: sign in to the

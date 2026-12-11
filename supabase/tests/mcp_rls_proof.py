@@ -12,7 +12,7 @@ for line in open(ROOT + "/.env"):
         k, v = line.split("=", 1); env[k] = v.strip().strip('"').strip("'")
 URL, ANON, SVC, DB = env["SUPABASE_URL"], env["SUPABASE_ANON_KEY"], env["SUPABASE_SERVICE_ROLE_KEY"], env["DATABASE_URL"]
 F = URL + "/functions/v1/race-engineer-mcp"
-SRC = "c2365c46-b09b-4423-b062-5d8cbd290f6a"  # bike session, 3 laps
+SRC_FILE = "aim-streettriple-jb-0056.xrk"  # small bike session (3 laps), cloned privately per user
 fails = []
 
 def http(method, url, tok=None, body=None, key=ANON):
@@ -46,8 +46,8 @@ def clone_for(uid, tag):
     return psql(f"""
 create temp table lm as select id old, gen_random_uuid() new from laps where session_id='{SRC}';
 create temp table sm as select gen_random_uuid() new;
-insert into sessions(id, owner_id, device_id, source_file, track, vehicle, driver, started_at, lap_count, best_lap_id, meta, is_shared)
-  select (select new from sm), '{uid}', device_id, 'mcp-rls-proof-{tag}', track, vehicle, driver, started_at, lap_count,
+insert into sessions(id, owner_id, device_id, source_file, track, vehicle, vehicle_type, driver, started_at, lap_count, best_lap_id, meta, is_shared)
+  select (select new from sm), '{uid}', device_id, 'mcp-rls-proof-{tag}', track, vehicle, vehicle_type, driver, started_at, lap_count,
          null, meta, false from sessions where id='{SRC}';
 insert into laps(id, session_id, lap_number, lap_time_s, is_valid, sector_times_s)
   select lm.new, (select new from sm), lap_number, lap_time_s, is_valid, sector_times_s from laps join lm on lm.old=laps.id;
@@ -66,6 +66,7 @@ delete from braking_zones where lap_id in (select id from laps where session_id=
 delete from corners where session_id='{sid}'; update sessions set best_lap_id=null where id='{sid}';
 delete from laps where session_id='{sid}'; delete from sessions where id='{sid}';""")
 
+SRC = psql(f"select id from sessions where source_file='{SRC_FILE}' and is_shared")
 users, sess = [], []
 try:
     toks, uids = {}, {}
@@ -111,7 +112,7 @@ try:
     # sanity: B CAN read its own via lap_delta (so the empty result above is RLS, not a broken tool)
     e, t = call(B, "lap_delta", {"lap_a_id": Blaps[1], "lap_b_id": Blaps[2]}); check("B lap_delta on own returns data", not empty(e, t), t[:160])
     # shared still usable by a fresh user
-    sh = "24d9bf5a-5e47-4b36-8ab7-d6fff813d596"
+    sh = psql("select id from sessions where source_file='aim-streettriple-jb-0058.xrk' and is_shared")
     e, t = call(A, "session_engineer_report", {"session_id": sh}); check("A can use a shared session", not e and json.loads(t).get("ideal_lap"), t[:120])
 finally:
     for s in sess: drop(s)
