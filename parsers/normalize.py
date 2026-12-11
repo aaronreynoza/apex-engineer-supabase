@@ -192,6 +192,7 @@ def parse_lmu(path: Path):
     track_full = meta.get("TrackName", "")
     session = {
         "device_kind": "lmu",
+        "vehicle_type": "car",
         "source_file": path.name,
         "track": "Imola" if "Enzo e Dino Ferrari" in track_full else track_full,
         "vehicle": meta.get("CarName"),
@@ -297,10 +298,21 @@ def parse_aim(path: Path):
     vehicle_raw = (md.get("Vehicle") or "").strip()
     is_street_triple = "street triple" in vehicle_raw.lower()
     vehicle = "Triumph Street Triple" if is_street_triple else (vehicle_raw or "Unknown vehicle (AIM log)")
-    if not is_street_triple:
+    names = {n.lower() for n in log.channels}
+    four_wheels = sum(1 for n in names if n.startswith("v_whl_") or n.startswith("wheel speed")) >= 4
+    if is_street_triple:
+        vehicle_type, vehicle_type_basis = "motorcycle", "vehicle name in the log"
+    elif "kart" in f"{venue or ''} {vehicle_raw} {md.get('Series') or ''}".lower():
+        vehicle_type, vehicle_type_basis = "kart", "venue/vehicle/series name mentions kart"
+    elif four_wheels or "a_ste" in names or "steering" in names:
+        vehicle_type, vehicle_type_basis = "car", "log has four wheel-speed or steering-angle channels"
+    else:
+        vehicle_type, vehicle_type_basis = None, "the log does not say"
+    if vehicle_type != "motorcycle":
         lean = None  # lean from lateral accel only means something on a motorcycle
     session = {
         "device_kind": "aim_xrk",
+        "vehicle_type": vehicle_type,
         "source_file": path.name,
         "track": "El Jabali" if venue == "JB" else venue,
         "vehicle": vehicle,
@@ -316,6 +328,7 @@ def parse_aim(path: Path):
             "lean_source": ("estimated: atan(acc_lat / g) on 0.5 s smoothed GPS lateral accel (= speed x yaw rate), "
                             "positive = leaning left; not a measured channel") if lean is not None
                            else "not computed: vehicle is not a known motorcycle",
+            "vehicle_type_basis": vehicle_type_basis,
             "channel_map": {"rpm": rpm_name, "throttle": throttle_name, "gear": gear_name, "brake": brake_name},
             "brake_note": brake_note,
             "not_logged": [n for n, c in [("throttle", throttle), ("brake", brake), ("gear", gear), ("rpm", rpm)] if c is None]
