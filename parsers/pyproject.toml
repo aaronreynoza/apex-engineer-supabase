@@ -1,0 +1,6 @@
+[project]
+name = "race-telemetry-parsers"
+version = "0.1.0"
+description = "Normalize LMU DuckDB and AIM .xrk telemetry into the unified data model (docs/DATAMODEL.md)"
+requires-python = ">=3.11"
+dependencies = ["duckdb>=1.0", "libxrk>=0.9", "numpy>=1.26", "pyarrow>=15"]

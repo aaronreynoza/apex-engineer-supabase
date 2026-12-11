@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Usage: parsers/normalize <file.duckdb|file.xrk> --out out/<name>/
+here="$(cd "$(dirname "$0")" && pwd)"
+exec uv run --quiet --project "$here" python "$here/normalize.py" "$@"

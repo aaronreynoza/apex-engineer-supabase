@@ -10,3 +10,6 @@ dist/
 .openrig/
 
 .team/
+out/
+__pycache__/
+.venv/
