@@ -86,6 +86,14 @@ claude mcp add --transport http supabase "https://mcp.supabase.com/mcp?project_r
 
 Then run `/mcp` in Claude Code and sign in to Supabase. `read_only=true` keeps the engineer from changing data.
 
+Notes:
+- `<project-ref>` is the subdomain of `SUPABASE_URL` (`https://<project-ref>.supabase.co`).
+- The hosted MCP runs SQL as Supabase's read-only database role, not as the signed-in web user, so it sees all
+  loaded sessions. That is fine for this single-user demo. The race-engineer tools are SQL functions
+  (`list_sessions`, `get_lap_summary`, `compare_laps`, `find_braking_zones`, `corner_report`) that Claude calls
+  through `execute_sql`; the web UI always goes through RLS.
+- Do not commit `.mcp.json`; the `claude mcp add` command above is the documented setup.
+
 ## Demo script
 
 1. Sign in to the web UI with the demo user.
