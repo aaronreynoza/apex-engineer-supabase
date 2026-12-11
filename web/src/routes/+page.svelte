@@ -2,6 +2,7 @@
 	import { onMount, tick } from 'svelte';
 	import { env } from '$env/dynamic/public';
 	import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+	import CompareTab from '$lib/CompareTab.svelte';
 	import EngineerTab from '$lib/EngineerTab.svelte';
 	import ImportSession from '$lib/ImportSession.svelte';
 	import { formatLapTime, type BrakingZone, type Lap, type Sample, type Session } from '$lib/telemetry';
@@ -24,7 +25,8 @@
 	let authMode: 'signin' | 'signup' = 'signin';
 	let authNotice = '';
 	let showImport = false;
-	let detailTab: 'telemetry' | 'engineer' = 'telemetry';
+	let detailTab: 'telemetry' | 'compare' | 'engineer' = 'telemetry';
+	let compareCursor: number | null = null;
 	let ready = false;
 	const demoEmail = env.PUBLIC_DEMO_EMAIL ?? '';
 	const demoPassword = env.PUBLIC_DEMO_PASSWORD ?? '';
@@ -316,8 +318,10 @@
 					</div>
 				{:else}
 					<section class="page-heading detail-heading"><div><div class="eyebrow"><button on:click={() => view = 'sessions'}>SESSIONS</button><span> / SESSION DETAIL</span></div><h1>{selectedSession.track}</h1><p>{selectedSession.vehicle} <span class="dot-sep">·</span> {selectedSession.driver ?? 'Driver not recorded'} <span class="dot-sep">·</span> {selectedSession.started_at ? new Date(selectedSession.started_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : 'Date not recorded'}</p></div><div class="heading-actions"><button class="secondary"><span class="download-icon">↓</span> Export</button><button class="primary" on:click={() => view = 'sessions'}>All sessions</button></div></section>
-					<div class="detail-tabs" role="tablist"><button role="tab" aria-selected={detailTab === 'telemetry'} class:active={detailTab === 'telemetry'} on:click={() => detailTab = 'telemetry'}>Telemetry</button><button role="tab" aria-selected={detailTab === 'engineer'} class:active={detailTab === 'engineer'} on:click={() => detailTab = 'engineer'}>Engineer</button></div>
-					{#if detailTab === 'engineer'}
+					<div class="detail-tabs" role="tablist"><button role="tab" aria-selected={detailTab === 'telemetry'} class:active={detailTab === 'telemetry'} on:click={() => detailTab = 'telemetry'}>Telemetry</button><button role="tab" aria-selected={detailTab === 'compare'} class:active={detailTab === 'compare'} on:click={() => detailTab = 'compare'}>Compare</button><button role="tab" aria-selected={detailTab === 'engineer'} class:active={detailTab === 'engineer'} on:click={() => detailTab = 'engineer'}>Engineer</button></div>
+					{#if detailTab === 'compare'}
+						{#key selectedSession.id}<CompareTab {supabase} session={selectedSession} bind:cursor={compareCursor} />{/key}
+					{:else if detailTab === 'engineer'}
 						{#key selectedSession.id}<EngineerTab {supabase} sessionId={selectedSession.id} />{/key}
 					{:else}
 					<div class="stat-grid">
