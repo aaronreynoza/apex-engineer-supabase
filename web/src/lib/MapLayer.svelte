@@ -29,6 +29,7 @@
 	// Real map backdrop (satellite / street) under the racing line, for sessions with GPS (AIM).
 	// Renders nothing when the samples have no lat/lon (LMU): keep the x/y SVG map there.
 	import { onMount } from 'svelte';
+	import { t } from '$lib/i18n';
 
 	type GeoSample = { lat: number | null; lon: number | null; speed: number };
 	type Zone = { start_i: number; zone_index: number; entry_speed?: number | null; min_speed?: number | null };
@@ -138,9 +139,9 @@
 {#if hasGeo}
 	<div class="maplayer" style={`height:${height}px`}>
 		<div class="leaflet-host" bind:this={el}></div>
-		<div class="toggle" role="group" aria-label="Map style">
-			<button class:on={mode === 'satellite'} onclick={() => (mode = 'satellite')}>Satellite</button>
-			<button class:on={mode === 'street'} onclick={() => (mode = 'street')}>Street</button>
+		<div class="toggle" role="group" aria-label={$t("ml.style")}>
+			<button class:on={mode === 'satellite'} onclick={() => (mode = 'satellite')}>{$t('ml.sat')}</button>
+			<button class:on={mode === 'street'} onclick={() => (mode = 'street')}>{$t('ml.street')}</button>
 		</div>
 		{#if loadError}<div class="err">Map unavailable: {loadError}</div>{/if}
 	</div>

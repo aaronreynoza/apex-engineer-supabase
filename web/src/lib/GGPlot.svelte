@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Sample } from '$lib/telemetry';
+	import { t } from '$lib/i18n';
 
 	let { samples = [], cursorIndex = 0 }: { samples?: Sample[]; cursorIndex?: number } = $props();
 	const center = 100;
@@ -15,17 +16,17 @@
 	const totalG = $derived(current ? Math.hypot(current.acc_lat, current.acc_long) / 9.80665 : null);
 </script>
 
-<section class="gg-panel" aria-label="G-G friction circle">
-	<header><div><span class="overline">LATERAL × LONGITUDINAL</span><h2>G-G plot</h2></div>{#if current}<strong>{totalG?.toFixed(2)} g</strong>{/if}</header>
-	{#if !samples.length}<div class="empty">No lap samples.</div>{:else}
-		<svg class="plot" viewBox="0 0 200 200" role="img" aria-label="Acceleration friction circle">
+<section class="gg-panel" aria-label={$t("gg.aria")}>
+	<header><div><span class="overline">{$t("gg.overline")}</span><h2>{$t("gg.title")}</h2></div>{#if current}<strong>{totalG?.toFixed(2)} g</strong>{/if}</header>
+	{#if !samples.length}<div class="empty">{$t("gg.none")}</div>{:else}
+		<svg class="plot" viewBox="0 0 200 200" role="img" aria-label={$t("gg.circle")}>
 			<circle cx="100" cy="100" r="78" class="limit"/><circle cx="100" cy="100" r="52" class="ring"/><circle cx="100" cy="100" r="26" class="ring"/>
 			<line x1="22" x2="178" y1="100" y2="100" class="axis"/><line x1="100" x2="100" y1="22" y2="178" class="axis"/>
 			{#each points as point}<circle cx={point.x} cy={point.y} r="1.45" class="history"/>{/each}
 			{#if current}<circle cx={center + (current.acc_lat / 9.80665 / maxG) * radius} cy={center - (current.acc_long / 9.80665 / maxG) * radius} r="4.4" class="now"/>{/if}
-			<text x="100" y="12" text-anchor="middle">BRAKING</text><text x="100" y="196" text-anchor="middle">ACCEL</text><text x="9" y="103" text-anchor="middle">RIGHT</text><text x="191" y="103" text-anchor="middle">LEFT</text>
+			<text x="100" y="12" text-anchor="middle">{$t("gg.brake")}</text><text x="100" y="196" text-anchor="middle">{$t("gg.accel")}</text><text x="9" y="103" text-anchor="middle">{$t("gg.right")}</text><text x="191" y="103" text-anchor="middle">{$t("gg.left")}</text>
 		</svg>
-		<div class="gg-values"><span>LAT <b>{latG === null ? '—' : `${latG.toFixed(2)} g`}</b></span><span>LONG <b>{longG === null ? '—' : `${longG.toFixed(2)} g`}</b></span></div>
+		<div class="gg-values"><span>{$t("gg.lat")} <b>{latG === null ? '—' : `${latG.toFixed(2)} g`}</b></span><span>{$t("gg.long")} <b>{longG === null ? '—' : `${longG.toFixed(2)} g`}</b></span></div>
 	{/if}
 </section>
 

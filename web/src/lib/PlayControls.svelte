@@ -77,28 +77,28 @@
 	}
 </script>
 
-<section class="play-controls" aria-label="Lap playback controls">
+<section class="play-controls" aria-label={$t("pc.aria")}>
 	<div class="transport">
-		<button class="play-button" type="button" onclick={togglePlayback} disabled={samples.length < 2} aria-label={playing ? 'Pause lap' : 'Play lap'}>
+		<button class="play-button" type="button" onclick={togglePlayback} disabled={samples.length < 2} aria-label={playing ? $t('replay.pause') : $t('replay.play')}>
 			{#if playing}<span class="pause-icon"><i></i><i></i></span>{:else}<span class="play-icon"></span>{/if}
 		</button>
-		<div class="rate-group" aria-label="Playback speed">
+		<div class="rate-group" aria-label={$t("pc.speed")}>
 			{#each rates as option}<button type="button" class:chosen={rate === option} onclick={() => rate = option}>{option}×</button>{/each}
 		</div>
 		<div class="clock"><strong>{elapsed}</strong><span> / {formatTime(totalTime)}</span></div>
 		<div class="distance">{current ? `${Math.round(current.dist).toLocaleString()} m` : '— m'} <small>/ {Math.round(lapLength).toLocaleString()} m</small></div>
 	</div>
 	<div class="scrubber-row">
-		<span class="scrub-start">START</span>
-		<input aria-label="Lap position" type="range" min="0" max={maxIndex} step="1" value={cursorIndex} style={`--progress:${progress}%`} disabled={!samples.length} oninput={(event) => { playing = false; setCursor(Number(event.currentTarget.value)); }} />
-		<span class="scrub-end">FINISH</span>
+		<span class="scrub-start">{$t("pc.start")}</span>
+		<input aria-label={$t("pc.pos")} type="range" min="0" max={maxIndex} step="1" value={cursorIndex} style={`--progress:${progress}%`} disabled={!samples.length} oninput={(event) => { playing = false; setCursor(Number(event.currentTarget.value)); }} />
+		<span class="scrub-end">{$t("pc.finish")}</span>
 	</div>
 	<div class="readouts" aria-live="polite">
-		<div class="readout speed"><span>SPEED</span><strong>{current ? (current.speed * 3.6).toFixed(0) : '—'}<small> km/h</small></strong></div>
-		<div class="readout"><span>THROTTLE</span><strong>{percent(current?.throttle ?? null)}</strong></div>
-		<div class="readout"><span>BRAKE</span><strong>{percent(current?.brake ?? null)}</strong></div>
-		<div class="readout"><span>GEAR</span><strong>{current?.gear === null || current?.gear === undefined ? 'N/A' : current.gear === 0 ? 'N' : current.gear}</strong></div>
-		<div class="readout g-readout"><span>G-FORCE · LAT / LONG</span><strong>{lateralG === null ? '—' : `${lateralG.toFixed(2)} / ${longitudinalG?.toFixed(2)}`}<small> g</small></strong><em>{resultantG === null ? 'total —' : `total ${resultantG.toFixed(2)} g`}</em></div>
+		<div class="readout speed"><span>{$t("pc.rSpeed")}</span><strong>{current ? (current.speed * 3.6).toFixed(0) : '—'}<small> km/h</small></strong></div>
+		<div class="readout"><span>{$t("pc.rThrottle")}</span><strong>{percent(current?.throttle ?? null)}</strong></div>
+		<div class="readout"><span>{$t("pc.rBrake")}</span><strong>{percent(current?.brake ?? null)}</strong></div>
+		<div class="readout"><span>{$t("pc.rGear")}</span><strong>{current?.gear === null || current?.gear === undefined ? $t('ld.na') : current.gear === 0 ? 'N' : current.gear}</strong></div>
+		<div class="readout g-readout"><span>{$t("pc.g")}</span><strong>{lateralG === null ? '—' : `${lateralG.toFixed(2)} / ${longitudinalG?.toFixed(2)}`}<small> g</small></strong><em>{resultantG === null ? $t('pc.total') + ' —' : `${$t('pc.total')} ${resultantG.toFixed(2)} g`}</em></div>
 		{#if hasLean}<div class="readout"><span>{$t('replay.lean')}</span><strong>{current?.lean === null || current?.lean === undefined ? '—' : `${Math.abs(current.lean).toFixed(0)}° ${current.lean > 0 ? $t('replay.leanLeft') : current.lean < 0 ? $t('replay.leanRight') : ''}`}</strong></div>{/if}
 	</div>
 </section>

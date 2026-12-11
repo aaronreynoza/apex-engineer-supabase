@@ -1,14 +1,15 @@
 <script lang="ts">
 	import type { Sample } from '$lib/telemetry';
+	import { t } from '$lib/i18n';
 
 	type Channel = 'speed' | 'throttle' | 'brake' | 'acc_long' | 'acc_lat' | 'lean';
 	const definitions: { key: Channel; name: string; unit: string; color: string; min?: number; max?: number }[] = [
-		{ key: 'speed', name: 'Speed', unit: 'km/h', color: '#3ecf8e' },
-		{ key: 'throttle', name: 'Throttle', unit: '%', color: '#e5c56f', min: 0, max: 1 },
-		{ key: 'brake', name: 'Brake', unit: '%', color: '#ef8068', min: 0, max: 1 },
-		{ key: 'acc_long', name: 'Longitudinal accel', unit: 'g', color: '#5ab7e8' },
-		{ key: 'acc_lat', name: 'Lateral accel', unit: 'g', color: '#ac85ed' },
-		{ key: 'lean', name: 'Lean angle', unit: '°', color: '#63b5bd' }
+		{ key: 'speed', name: 'cmp.ch.speed', unit: 'km/h', color: '#3ecf8e' },
+		{ key: 'throttle', name: 'cmp.ch.throttle', unit: '%', color: '#e5c56f', min: 0, max: 1 },
+		{ key: 'brake', name: 'cmp.ch.brake', unit: '%', color: '#ef8068', min: 0, max: 1 },
+		{ key: 'acc_long', name: 'ts.long', unit: 'g', color: '#5ab7e8' },
+		{ key: 'acc_lat', name: 'ts.lat', unit: 'g', color: '#ac85ed' },
+		{ key: 'lean', name: 'ld.lean', unit: '°', color: '#63b5bd' }
 	];
 
 	let {
@@ -80,16 +81,16 @@
 	}
 </script>
 
-<section class="scope" aria-label="Synchronized telemetry channels">
-	<header class="scope-head"><div><span class="overline">TELEMETRY SCOPE</span><h2>Channels</h2></div><div class="channel-select" aria-label="Visible channels">{#each definitions as channel}<button type="button" class:enabled={channels.includes(channel.key)} style={`--channel:${channel.color}`} onclick={() => toggle(channel.key)}>{channel.name}</button>{/each}</div></header>
+<section class="scope" aria-label={$t("ts.aria")}>
+	<header class="scope-head"><div><span class="overline">{$t("ts.overline")}</span><h2>{$t("ts.channels")}</h2></div><div class="channel-select" aria-label={$t("ts.visible")}>{#each definitions as channel}<button type="button" class:enabled={channels.includes(channel.key)} style={`--channel:${channel.color}`} onclick={() => toggle(channel.key)}>{$t(channel.name)}</button>{/each}</div></header>
 	{#if !samples.length}
-		<div class="scope-empty">Load a lap to see its channels.</div>
+		<div class="scope-empty">{$t("ts.load")}</div>
 	{:else if !selected.length}
-		<div class="scope-empty">Choose at least one channel above.</div>
+		<div class="scope-empty">{$t("ts.choose")}</div>
 	{:else}
 		<div class="graphs">
 			{#each selected as channel (channel.key)}
-				<div class="graph-row"><div class="graph-label"><i style={`--channel:${channel.color}`}></i><span>{channel.name}</span><strong>{readout(current, channel.key)}</strong></div><svg viewBox="0 0 900 66" preserveAspectRatio="none" role="slider" tabindex="0" aria-label={`${channel.name} cursor`} aria-valuemin="0" aria-valuemax={Math.max(0, samples.length - 1)} aria-valuenow={cursorIndex} onkeydown={keyCursor} onpointermove={moveCursor} onpointerdown={moveCursor}><line x1="0" x2="900" y1="33" y2="33" class="midline"/><line x1={samples.length > 1 ? (cursorIndex / (samples.length - 1)) * 900 : 0} x2={samples.length > 1 ? (cursorIndex / (samples.length - 1)) * 900 : 0} y1="0" y2="66" class="cursor-line"/><path d={pathFor(channel.key, 900, 66)} style={`stroke:${channel.color}`} class="trace"/></svg></div>
+				<div class="graph-row"><div class="graph-label"><i style={`--channel:${channel.color}`}></i><span>{$t(channel.name)}</span><strong>{readout(current, channel.key)}</strong></div><svg viewBox="0 0 900 66" preserveAspectRatio="none" role="slider" tabindex="0" aria-label={`${channel.name} cursor`} aria-valuemin="0" aria-valuemax={Math.max(0, samples.length - 1)} aria-valuenow={cursorIndex} onkeydown={keyCursor} onpointermove={moveCursor} onpointerdown={moveCursor}><line x1="0" x2="900" y1="33" y2="33" class="midline"/><line x1={samples.length > 1 ? (cursorIndex / (samples.length - 1)) * 900 : 0} x2={samples.length > 1 ? (cursorIndex / (samples.length - 1)) * 900 : 0} y1="0" y2="66" class="cursor-line"/><path d={pathFor(channel.key, 900, 66)} style={`stroke:${channel.color}`} class="trace"/></svg></div>
 			{/each}
 		</div>
 		<div class="distance-axis"><span>0 m</span><span>{Math.round((samples.at(-1)?.dist ?? 0) / 2).toLocaleString()} m</span><span>{Math.round(samples.at(-1)?.dist ?? 0).toLocaleString()} m</span></div>
