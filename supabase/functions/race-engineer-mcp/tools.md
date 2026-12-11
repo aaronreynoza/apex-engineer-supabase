@@ -76,7 +76,7 @@ them in your answer.
     "name": "lap_delta",
     "sql": "lap_delta",
     "args": { "lap_a_id": "p_lap_a", "lap_b_id": "p_lap_b", "step_m": "p_step_m" },
-    "description": "Time gap between two laps along the lap, every step_m metres: [{dist_m, delta_s}], delta_s = time(B) - time(A) at that distance, > 0 = lap B behind. Needs lap uuids (from compare_laps lap_a.lap_id / lap_b.lap_id). Use to say where on track a gap opened.",
+    "description": "Time gap between two laps along the lap, every step_m metres: [{dist_m, delta_s}], delta_s = time(B) - time(A) at that distance, > 0 = lap B behind. Needs lap uuids (from compare_laps lap_a.lap_id / lap_b.lap_id). Use to say where on track a gap opened. Laps from different sessions must be the same track, device and vehicle type; otherwise it returns {error} (do not present that as a gap).",
     "inputSchema": { "type": "object", "properties": { "lap_a_id": { "type": "string", "format": "uuid" }, "lap_b_id": { "type": "string", "format": "uuid" }, "step_m": { "type": "number", "minimum": 10, "default": 100 } }, "required": ["lap_a_id", "lap_b_id"], "additionalProperties": false }
   }
 ]
