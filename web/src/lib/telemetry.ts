@@ -8,7 +8,7 @@ export type Sample = {
 	throttle: number | null;
 	brake: number | null;
 	gear: number | null;
-	rpm: number;
+	rpm: number | null;
 	acc_lat: number;
 	acc_long: number;
 	steering: number | null;
@@ -42,6 +42,7 @@ export type Session = {
 	driver: string | null;
 	started_at: string | null;
 	lap_count: number;
+	best_lap_id?: string | null;
 	device?: { kind: string; name: string; vehicle_type: string } | null;
 	laps?: Lap[];
 };

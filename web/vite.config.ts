@@ -1,14 +1,9 @@
 import { sveltekit } from '@sveltejs/kit/vite';
-import { defineConfig, loadEnv } from 'vite';
+import { defineConfig } from 'vite';
 
-export default defineConfig(({ mode }) => {
-	const localEnv = loadEnv(mode, '..', '');
-	return {
-		envDir: '..',
-		plugins: [sveltekit()],
-		define: {
-			'import.meta.env.SUPABASE_URL': JSON.stringify(localEnv.SUPABASE_URL ?? ''),
-			'import.meta.env.SUPABASE_ANON_KEY': JSON.stringify(localEnv.SUPABASE_ANON_KEY ?? '')
-		}
-	};
+// Env comes from the repo-root .env. Only PUBLIC_* names reach the browser (via $env/dynamic/public);
+// nothing is injected with `define`, so server-only keys cannot end up in the bundle.
+export default defineConfig({
+	envDir: '..',
+	plugins: [sveltekit()]
 });
