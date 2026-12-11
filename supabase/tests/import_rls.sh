@@ -84,7 +84,7 @@ try:
     check("service role (loader path) bypasses the sample cap",req("POST","/rest/v1/samples",None,[dict(lap_id=cl[0],i=3500,**fixed)],key=SVC)[0]==201)
     req("DELETE","/rest/v1/sessions?id=eq."+cid,ta)
     # shared demo data untouched by a normal user
-    shared=req("GET","/rest/v1/sessions?select=id&is_shared=eq.true",ta)[1]; check("A sees 4 shared + own import",len(shared)==4)
+    shared=req("GET","/rest/v1/sessions?select=id&is_shared=eq.true",ta)[1]; check("A sees the 6 shared sessions + own import",len(shared)==6)
     check("A cannot delete a shared session",req("DELETE","/rest/v1/sessions?id=eq."+shared[0]["id"],ta,prefer="return=representation")[1]==[])
 finally:
     for x in users: req("DELETE","/auth/v1/admin/users/"+x,key=SVC)

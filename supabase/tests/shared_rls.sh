@@ -22,11 +22,11 @@ DEV=$(curl -s "$SUPABASE_URL/rest/v1/devices?select=id&kind=eq.lmu" "${S[@]}" | 
 PRIV=$(curl -s -X POST "$SUPABASE_URL/rest/v1/sessions" "${S[@]}" "${J[@]}" -H 'Prefer: return=representation' \
   -d "{\"owner_id\":\"$LOADER_OWNER_ID\",\"device_id\":\"$DEV\",\"source_file\":\"private-test\",\"track\":\"x\",\"vehicle\":\"x\"}" | python3 -c 'import sys,json;print(json.load(sys.stdin)[0]["id"])')
 
-# allowlist invariant: shared sessions are exactly the 4 demo files (checked with the service role)
-ok "shared set == demo allowlist" "$(curl -s "$SUPABASE_URL/rest/v1/sessions?select=source_file&is_shared=eq.true&order=source_file" "${S[@]}" | python3 -c 'import sys,json;print(",".join(r["source_file"] for r in json.load(sys.stdin)))')" "aim-streettriple-jb-0056.xrk,aim-streettriple-jb-0058.xrk,lmu-imola-2026-02-16.duckdb,lmu-imola-2026-04-13.duckdb"
-SH=$(get "sessions?select=id&is_shared=eq.true" | len); ok "sees shared sessions (4)" "$SH" 4
+# allowlist invariant: shared sessions are exactly the 6 demo files (checked with the service role)
+ok "shared set == demo allowlist" "$(curl -s "$SUPABASE_URL/rest/v1/sessions?select=source_file&is_shared=eq.true&order=source_file" "${S[@]}" | python3 -c 'import sys,json;print(",".join(r["source_file"] for r in json.load(sys.stdin)))')" "aim-sample-official-test.xrk,aim-sample-official-tesz.xrz,aim-streettriple-jb-0056.xrk,aim-streettriple-jb-0058.xrk,lmu-imola-2026-02-16.duckdb,lmu-imola-2026-04-13.duckdb"
+SH=$(get "sessions?select=id&is_shared=eq.true" | len); ok "sees shared sessions (6)" "$SH" 6
 ok "sees no private session" "$(get "sessions?select=id&id=eq.$PRIV" | len)" 0
-ok "sees only shared sessions overall" "$(get "sessions?select=id" | len)" 4
+ok "sees only shared sessions overall" "$(get "sessions?select=id" | len)" 6
 for t in laps braking_zones corners lap_summary; do
   [ "$(get "$t?select=*&limit=1" | len)" = 1 ] && echo "PASS reads $t" || { echo "FAIL reads $t"; fail=1; }; done
 ok "reads samples" "$(get "samples?select=i&limit=5" | len)" 5
@@ -45,7 +45,7 @@ for m in "PATCH sessions?id=eq.$SID {\"is_shared\":false}" "PATCH sessions?id=eq
 ok "shared lap still intact" "$(curl -s "$SUPABASE_URL/rest/v1/laps?select=id&id=eq.$LAP" "${S[@]}" | len)" 1
 # RPCs work for non-owner on shared data, and refuse private data
 rpc(){ curl -s -X POST "$SUPABASE_URL/rest/v1/rpc/$1" "${U[@]}" "${J[@]}" -d "$2"; }
-ok "list_sessions returns shared only" "$(rpc list_sessions '{}' | python3 -c 'import sys,json;print(len(json.load(sys.stdin)))')" 4
+ok "list_sessions returns shared only" "$(rpc list_sessions '{}' | python3 -c 'import sys,json;print(len(json.load(sys.stdin)))')" 6
 ok "compare_laps works on shared" "$(rpc compare_laps "{\"p_session_id\":\"$SID\",\"p_lap_a\":3,\"p_lap_b\":6}" | python3 -c 'import sys,json;d=json.load(sys.stdin);print("ok" if "corners" in d else d)')" ok
 B0=$(curl -s "$SUPABASE_URL/rest/v1/braking_zones?select=id" "${S[@]}" | len)
 rpc compute_session_analysis "{\"p_session_id\":\"$SID\"}" >/dev/null
