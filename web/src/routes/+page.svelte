@@ -11,6 +11,7 @@
 	import PlayControls from '$lib/PlayControls.svelte';
 	import { indexAtDistance } from '$lib/replay';
 	import LangToggle from '$lib/LangToggle.svelte';
+	import LoginHero from '$lib/LoginHero.svelte';
 	import { initLang, t, tr, lang, numberFormat } from '$lib/i18n';
 	import { formatLapTime, type BrakingZone, type Lap, type Sample, type Session } from '$lib/telemetry';
 
@@ -311,7 +312,8 @@
 		</div>
 	</main>
 {:else if !userEmail}
-	<main class="login-shell">
+	<main class="login-shell split">
+		<LoginHero />
 		<div class="login-card">
 			<div class="brand-mark">A</div>
 			<div class="eyebrow">APEX ENGINEER</div>
