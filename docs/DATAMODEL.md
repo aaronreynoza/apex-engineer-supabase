@@ -1,0 +1,90 @@
+# Unified telemetry data model (contract v1)
+
+Two sources, one schema: Le Mans Ultimate (LMU, DuckDB export, car) and AIM .xrk (Triumph Street Triple, motorcycle).
+Everything below lives in Supabase Postgres, schema `public`. Build against this; propose changes to the lead.
+
+Conventions: SI units unless noted. Time `t` is seconds from the start of the **lap** (not the session).
+`uuid` primary keys (`gen_random_uuid()`), `timestamptz` for wall-clock. Nullable means "device doesn't provide it".
+
+## Tables
+
+### `devices`
+| column | type | notes |
+|---|---|---|
+| id | uuid pk | |
+| kind | text | `lmu` \| `aim_xrk` |
+| name | text | e.g. "Le Mans Ultimate", "Triumph Street Triple (AIM)" |
+| vehicle_type | text | `car` \| `motorcycle` |
+
+### `sessions`
+| column | type | notes |
+|---|---|---|
+| id | uuid pk | |
+| owner_id | uuid | `auth.users.id`, default `auth.uid()`; RLS key |
+| device_id | uuid fk devices | |
+| source_file | text | original filename (file itself is never stored in git) |
+| track | text | e.g. "Imola" |
+| vehicle | text | car/bike name |
+| driver | text null | |
+| started_at | timestamptz null | |
+| lap_count | int | |
+| best_lap_id | uuid null | fk laps |
+| meta | jsonb | source-specific extras |
+
+### `laps`
+| column | type | notes |
+|---|---|---|
+| id | uuid pk | |
+| session_id | uuid fk sessions on delete cascade | |
+| lap_number | int | 1-based, unique per session |
+| lap_time_s | numeric | |
+| is_valid | bool | false for out/in laps, cuts |
+| sector_times_s | numeric[] null | |
+| | | unique (session_id, lap_number) |
+
+### `samples`  (one row per sample, resampled to a fixed 10 Hz grid per lap)
+| column | type | unit / notes |
+|---|---|---|
+| lap_id | uuid fk laps on delete cascade | |
+| i | int | sample index within lap, 0..n |
+| t | real | s since lap start |
+| dist | real | m since lap start (integrated if missing) |
+| x, y | real null | local metres (ENU projected from lat/lon, or LMU world X/Z). Used for the track map |
+| lat, lon | double precision null | AIM has GPS; LMU may leave null |
+| speed | real | **m/s** |
+| throttle | real | 0..1 |
+| brake | real | 0..1 (AIM: front brake pressure normalised to 0..1, or 0/1 if only a switch) |
+| gear | smallint | 0 = neutral |
+| rpm | real | |
+| acc_lat | real | m/s², left-positive |
+| acc_long | real | m/s², accel-positive, braking negative |
+| steering | real null | LMU: steering wheel, -1..1 (left negative). AIM: null, use `lean` |
+| lean | real null | AIM only: lean angle, degrees |
+| | | primary key (lap_id, i) |
+
+`sessions.owner_id` is the only RLS pivot. `laps` and `samples` policies join up to `sessions` (use a
+`security definer` helper or an indexed `exists` subquery; index `laps(session_id)`).
+
+## Derived tables (written by the engineer's analysis, read by UI and MCP)
+
+### `braking_zones`
+`id, lap_id fk, zone_index int, start_i int, end_i int, start_dist real, entry_speed real, min_speed real,
+peak_decel real (m/s²), x real, y real` — zone = brake > 0.1 sustained ≥ 0.3 s.
+
+### `corners`
+`id, session_id fk, corner_index int, name text null, apex_x real, apex_y real, start_dist real, end_dist real`
+— detected from the best lap, shared by all laps of the session.
+
+## Views
+- `lap_summary`: lap_id, session_id, lap_number, lap_time_s, max_speed, min_speed, avg_speed, max_brake_decel,
+  full_throttle_pct (all derived from `samples`).
+
+## Normalized file format (parser output → loader input)
+`dev-telemetry` emits per session: `session.json` (matches `sessions` columns minus ids, plus `device_kind`),
+`laps.json` (array matching `laps`), and `samples.parquet` or `samples.csv` with columns `lap_number` + every
+`samples` column above except `lap_id`. Loader (dev-supabase) assigns uuids and `owner_id`.
+
+## MCP tool contract (dev-engineer owns semantics)
+`list_sessions`, `get_lap_summary(session_id, lap_number?)`, `compare_laps(lap_a, lap_b)`,
+`find_braking_zones(session_id|lap_id)`, `corner_report(session_id, corner_index?)`. All read-only, run as the
+signed-in user (RLS applies).
