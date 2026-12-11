@@ -59,6 +59,9 @@ try:
     check("other user DELETE touches nothing",req("DELETE","/rest/v1/sessions?id=eq."+sid,tb,prefer="return=representation")[1]==[])
     check("other user cannot add samples to it",req("POST","/rest/v1/samples",tb,[dict(row(rows[0]),i=9000)])[0]>=400)
     check("other user cannot add laps to it",req("POST","/rest/v1/laps",tb,[dict(session_id=sid,lap_number=9,lap_time_s=1,is_valid=True)])[0]>=400)
+    # owners cannot UPDATE child rows (e.g. move samples to another session)
+    c,_=req("PATCH","/rest/v1/samples?lap_id=eq."+lid[1]+"&i=eq.0",ta,{"lap_id":lid[2]}); check("owner cannot UPDATE samples.lap_id",c>=400)
+    c,_=req("PATCH","/rest/v1/laps?id=eq."+lid[1],ta,{"lap_time_s":1}); check("owner cannot UPDATE laps",c>=400)
     # limits
     codes=[req("POST","/rest/v1/sessions",ta,dict(base,source_file=f"x{k}"))[0] for k in range(5)]
     print("codes",codes); check("5-session cap enforced",codes[:4]==[201]*4 and codes[4]>=400)
