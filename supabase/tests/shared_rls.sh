@@ -40,6 +40,7 @@ c=$(code -X POST "$SUPABASE_URL/rest/v1/samples" "${U[@]}" "${J[@]}" -d "{\"lap_
 for m in "PATCH sessions?id=eq.$SID {\"is_shared\":false}" "PATCH sessions?id=eq.$SID {\"track\":\"pwn\"}" "PATCH laps?id=eq.$LAP {\"lap_time_s\":1}" "DELETE sessions?id=eq.$SID" "DELETE laps?id=eq.$LAP" "DELETE samples?lap_id=eq.$LAP"; do
   set -- $m; meth=$1; path=$2; body=${3:-}
   n=$(curl -s -X "$meth" "$SUPABASE_URL/rest/v1/$path" "${U[@]}" "${J[@]}" -H 'Prefer: return=representation' ${body:+-d "$body"} | len)
+  [ "$n" = "ERR:42501" ] && n=0   # UPDATE privilege revoked on child tables (007000): denied outright
   ok "$meth $path affects 0 rows" "$n" 0; done
 ok "shared lap still intact" "$(curl -s "$SUPABASE_URL/rest/v1/laps?select=id&id=eq.$LAP" "${S[@]}" | len)" 1
 # RPCs work for non-owner on shared data, and refuse private data
