@@ -148,9 +148,10 @@ end $$;
 
 -- ---------------------------------------------------------------- per-lap metrics used by the tools
 
+-- One row per (lap, corner). is_clean = valid lap within 107% of the best (used for stats).
 -- One row per (lap, corner): brake point, min/exit speed, time in corner, lean/steering, throttle pickup.
 create or replace function public.corner_metrics(p_session_id uuid)
-returns table (lap_id uuid, lap_number int, lap_time_s numeric, is_valid boolean, corner_index int,
+returns table (lap_id uuid, lap_number int, lap_time_s numeric, is_clean boolean, corner_index int,
                corner_name text, brake_point_m real, entry_speed real, min_speed real, exit_speed real,
                time_in_corner_s real, max_lean_deg real, max_steering real, peak_decel real, drive_point_m real)
 language sql stable set search_path = '' as $$
@@ -168,7 +169,10 @@ language sql stable set search_path = '' as $$
     select distinct on (tr.lap_id, c.corner_index) tr.lap_id, c.corner_index, tr.i, tr.ndist, tr.speed
     from tr join c on tr.ndist between c.start_dist and c.end_dist
     order by tr.lap_id, c.corner_index, tr.speed, tr.i)
-  select l.id, l.lap_number, l.lap_time_s, l.is_valid, c.corner_index, c.name,
+  select l.id, l.lap_number, l.lap_time_s,
+    -- clean = valid and within 107% of the best valid lap (drops standing starts, spins, pit laps)
+    (l.is_valid and l.lap_time_s <= 1.07 * (select min(l2.lap_time_s) from l l2 where l2.is_valid)),
+    c.corner_index, c.name,
     -- first braking zone starting between the previous corner's middle and this corner's apex
     (select (bz.start_dist * lr.ref / nullif(lr.len, 0))::real from public.braking_zones bz
       where bz.lap_id = l.id
@@ -323,7 +327,7 @@ returns jsonb language sql stable set search_path = '' as $$
   opt as (  -- theoretical best: fastest time per corner across valid laps
     select corner_index, min(time_in_corner_s) as best_time,
            (array_agg(lap_number order by time_in_corner_s))[1] as best_lap_number
-    from cm where is_valid group by corner_index),
+    from cm where is_clean group by corner_index),
   rep as (
     select r.corner_index, r.corner_name,
       jsonb_build_object(
@@ -342,11 +346,11 @@ returns jsonb language sql stable set search_path = '' as $$
           'brake_point_diff_m', round((c.brake_point_m - r.brake_point_m)::numeric, 0),
           'min_speed_diff_kmh', round(((c.min_speed - r.min_speed) * 3.6)::numeric, 1),
           'exit_speed_diff_kmh', round(((c.exit_speed - r.exit_speed) * 3.6)::numeric, 1)) order by c.lap_number)
-       from cm c where c.corner_index = r.corner_index and c.is_valid and c.lap_id <> r.lap_id) as other_laps,
+       from cm c where c.corner_index = r.corner_index and c.is_clean and c.lap_id <> r.lap_id) as other_laps,
       (select round(stddev_samp(c.brake_point_m)::numeric, 1) from cm c
-        where c.corner_index = r.corner_index and c.is_valid) as brake_point_stddev_m,
+        where c.corner_index = r.corner_index and c.is_clean) as brake_point_stddev_m,
       (select round((stddev_samp(c.min_speed) * 3.6)::numeric, 1) from cm c
-        where c.corner_index = r.corner_index and c.is_valid) as min_speed_stddev_kmh,
+        where c.corner_index = r.corner_index and c.is_clean) as min_speed_stddev_kmh,
       round((r.time_in_corner_s - o.best_time)::numeric, 3) as gain_available_s,
       o.best_lap_number as fastest_through_on_lap
     from ref r join opt o using (corner_index))
@@ -385,3 +389,16 @@ grant execute on function
   public.lap_delta(uuid, uuid, real), public.compare_laps(uuid, uuid), public.compare_laps(uuid, int, int),
   public.find_braking_zones(uuid, uuid), public.corner_report(uuid, int)
 to authenticated, service_role;
+
+-- The Supabase MCP in read_only mode runs execute_sql as supabase_read_only_user: let it call the
+-- read-only tools (not the compute_* writers). Guarded so the migration also runs on plain Postgres.
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'supabase_read_only_user') then
+    grant execute on function
+      public.session_best_lap(uuid), public.lap_scale(uuid), public.lap_trace(uuid), public.time_at_ndist(uuid, real),
+      public.corner_metrics(uuid), public.list_sessions(), public.get_lap_summary(uuid, int),
+      public.lap_delta(uuid, uuid, real), public.compare_laps(uuid, uuid), public.compare_laps(uuid, int, int),
+      public.find_braking_zones(uuid, uuid), public.corner_report(uuid, int)
+    to supabase_read_only_user;
+  end if;
+end $$;

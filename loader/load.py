@@ -57,7 +57,11 @@ def load_one(conn, owner, d: Path):
                     vals[0] = lap_ids[int(vals[0])]
                     cp.write_row(vals)
                     n += 1
-    print(f"{d.name}: session {sid}, {len(laps)} laps, {n} samples")
+        # Race-engineer analysis (braking_zones, corners, best_lap_id): supabase/migrations/*_engineer.sql
+        cur.execute("select public.compute_session_analysis(%s)", (sid,))
+        analysis = cur.fetchone()[0]
+    print(f"{d.name}: session {sid}, {len(laps)} laps, {n} samples, "
+          f"{analysis['braking_zones']} braking zones, {analysis['corners']} corners")
 
 def main():
     load_env()
