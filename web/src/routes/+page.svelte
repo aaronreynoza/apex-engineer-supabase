@@ -2,6 +2,8 @@
 	import { onMount, tick } from 'svelte';
 	import { env } from '$env/dynamic/public';
 	import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+	import EngineerTab from '$lib/EngineerTab.svelte';
+	import ImportSession from '$lib/ImportSession.svelte';
 	import { formatLapTime, type BrakingZone, type Lap, type Sample, type Session } from '$lib/telemetry';
 
 	let supabase: SupabaseClient | null = null;
@@ -19,6 +21,10 @@
 	let selectedLapId = '';
 	let compareLapId = '';
 	let loadError = '';
+	let authMode: 'signin' | 'signup' = 'signin';
+	let authNotice = '';
+	let showImport = false;
+	let detailTab: 'telemetry' | 'engineer' = 'telemetry';
 	let ready = false;
 	const demoEmail = env.PUBLIC_DEMO_EMAIL ?? '';
 	const demoPassword = env.PUBLIC_DEMO_PASSWORD ?? '';
@@ -65,12 +71,35 @@
 		if (!supabase) return;
 		loading = true;
 		authError = '';
+		authNotice = '';
 		const { error } = await supabase.auth.signInWithPassword({ email, password });
-		if (error) authError = error.message;
+		if (error) authError = friendlyAuthError(error.message);
 		loading = false;
 	}
 
+	async function signUp() {
+		if (!supabase) return;
+		authError = '';
+		authNotice = '';
+		if (password.length < 6) { authError = 'Password must be at least 6 characters.'; return; }
+		loading = true;
+		const { data, error } = await supabase.auth.signUp({ email, password });
+		if (error) authError = /registered|exists/i.test(error.message) ? 'That email already has an account. Switch to Sign in.' : error.message;
+		else if (!data.session) { authNotice = 'Account created. Check your email to confirm it, then sign in.'; authMode = 'signin'; }
+		loading = false;
+	}
+
+	function friendlyAuthError(message: string) {
+		return /invalid login credentials/i.test(message) ? 'Wrong email or password.' : message;
+	}
+
+	async function importDone() {
+		showImport = false;
+		await loadSessions();
+	}
+
 	async function useDemoAccount() {
+		authMode = 'signin';
 		email = demoEmail;
 		password = demoPassword;
 		await signIn();
@@ -233,11 +262,14 @@
 			<div class="eyebrow">APEX ENGINEER</div>
 			<h1>Telemetry, in focus.</h1>
 			<p>Sign in to review your sessions and find the time you left on track.</p>
-			<form on:submit|preventDefault={signIn}>
+			<div class="auth-toggle" role="tablist"><button type="button" role="tab" aria-selected={authMode === 'signin'} class:active={authMode === 'signin'} on:click={() => { authMode = 'signin'; authError = ''; }}>Sign in</button><button type="button" role="tab" aria-selected={authMode === 'signup'} class:active={authMode === 'signup'} on:click={() => { authMode = 'signup'; authError = ''; authNotice = ''; }}>Create account</button></div>
+			<form on:submit|preventDefault={() => authMode === 'signin' ? signIn() : signUp()}>
 				<label>Email address<input type="email" bind:value={email} autocomplete="email" required /></label>
-				<label>Password<input type="password" bind:value={password} autocomplete="current-password" required /></label>
+				<label>Password<input type="password" bind:value={password} autocomplete={authMode === 'signin' ? 'current-password' : 'new-password'} minlength="6" required /></label>
+				{#if authMode === 'signup'}<div class="auth-hint">At least 6 characters. You start with the shared demo sessions and can import your own.</div>{/if}
+				{#if authNotice}<div class="notice">{authNotice}</div>{/if}
 				{#if authError}<div class="error">{authError}</div>{/if}
-				<button class="primary wide" disabled={loading || !ready}>{loading ? 'Signing in…' : 'Sign in'}</button>
+				<button class="primary wide" disabled={loading || !ready}>{loading ? 'One moment…' : authMode === 'signin' ? 'Sign in' : 'Create account'}</button>
 			</form>
 			{#if demoEmail && demoPassword}
 				<div class="demo-card">
@@ -267,10 +299,11 @@
 			{#if telemetryLoading}
 				<div class="data-loading"><span class="loading-pulse"></span>Loading session telemetry…</div>
 			{:else if view === 'sessions'}
-					<section class="page-heading"><div><div class="eyebrow">YOUR GARAGE</div><h1>Sessions</h1><p>Every session. Every lap. One place to find your edge.</p></div><div class="heading-actions">{#if sessions.length}<button class="secondary" on:click={() => selectSession(sessions[0])}>Open latest session <span>↗</span></button>{/if}</div></section>
+					<section class="page-heading"><div><div class="eyebrow">YOUR GARAGE</div><h1>Sessions</h1><p>Every session. Every lap. One place to find your edge.</p></div><div class="heading-actions"><button class="primary import-button" on:click={() => showImport = !showImport}>{showImport ? 'Close import' : 'Import session'}</button>{#if sessions.length}<button class="secondary" on:click={() => selectSession(sessions[0])}>Open latest session <span>↗</span></button>{/if}</div></section>
+					{#if showImport && supabase}<section class="panel import-panel"><ImportSession {supabase} onDone={importDone} /></section>{/if}
 					<div class="session-toolbar"><div class="search-box"><span>⌕</span><input placeholder="Search track, vehicle or date" /></div><button class="filter-button">All devices <span>⌄</span></button><span class="result-count">{sessions.length} sessions</span></div>
 					<div class="session-list">
-						{#if !sessions.length && !loadError}<div class="load-error" role="status">No sessions are loaded for this account yet.</div>{/if}
+						{#if !sessions.length && !loadError}<div class="empty-state" role="status"><strong>No sessions yet</strong><span>Import a session to see your laps, track map and braking points here.</span></div>{/if}
 						{#each sessions as session}
 							<button class="session-row" on:click={() => selectSession(session)}>
 								<div class="track-thumb"><svg viewBox="0 0 72 48"><path d="M13 27c-4-7 4-14 10-12l7 5 9-8c5-4 10 1 8 6l-3 6 8 1c7 1 7 10 0 11H30c-5 0-6-5-3-8l-7 2c-3 1-6 0-7-3z" /></svg></div>
@@ -283,6 +316,10 @@
 					</div>
 				{:else}
 					<section class="page-heading detail-heading"><div><div class="eyebrow"><button on:click={() => view = 'sessions'}>SESSIONS</button><span> / SESSION DETAIL</span></div><h1>{selectedSession.track}</h1><p>{selectedSession.vehicle} <span class="dot-sep">·</span> {selectedSession.driver ?? 'Driver not recorded'} <span class="dot-sep">·</span> {selectedSession.started_at ? new Date(selectedSession.started_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : 'Date not recorded'}</p></div><div class="heading-actions"><button class="secondary"><span class="download-icon">↓</span> Export</button><button class="primary" on:click={() => view = 'sessions'}>All sessions</button></div></section>
+					<div class="detail-tabs" role="tablist"><button role="tab" aria-selected={detailTab === 'telemetry'} class:active={detailTab === 'telemetry'} on:click={() => detailTab = 'telemetry'}>Telemetry</button><button role="tab" aria-selected={detailTab === 'engineer'} class:active={detailTab === 'engineer'} on:click={() => detailTab = 'engineer'}>Engineer</button></div>
+					{#if detailTab === 'engineer'}
+						{#key selectedSession.id}<EngineerTab {supabase} sessionId={selectedSession.id} />{/key}
+					{:else}
 					<div class="stat-grid">
 						<div class="stat-card"><div class="stat-label">BEST LAP <span>↗</span></div><div class="stat-value">{bestLap ? formatLapTime(bestLap.lap_time_s) : '—'}</div><div class="stat-foot"><span class="positive">●</span> Lap {bestLap?.lap_number ?? '—'} <span class="muted">· personal best</span></div></div>
 						<div class="stat-card"><div class="stat-label">SESSION LAPS <span>◷</span></div><div class="stat-value">{selectedSession.lap_count}</div><div class="stat-foot">{laps.filter((lap) => lap.is_valid).length || '—'} valid laps <span class="muted">· {laps.length ? `${laps.length} loaded` : 'awaiting samples'}</span></div></div>
@@ -299,6 +336,7 @@
 						<section class="panel compare-panel"><div class="panel-heading"><div><h2>Lap comparison</h2><p>{comparisonMode === 'speed' ? 'Speed (km/h) by distance' : 'Time delta by distance'} <span class="hint-dot">ⓘ</span></p></div><div class="compare-labels">{#if comparisonMode === 'speed' && compareLap}<span><i class="lap-current"></i> Lap {selectedLap?.lap_number}</span><span><i class="lap-compare"></i> Lap {compareLap.lap_number}</span>{:else}<button class="mode-toggle" on:click={() => comparisonMode = 'speed'}>SPEED</button>{/if}<button class="mode-toggle" on:click={() => comparisonMode = comparisonMode === 'speed' ? 'delta' : 'speed'}>{comparisonMode === 'speed' ? 'DELTA' : 'DELTA ✓'}</button></div></div><div class="compare-chart"><div class="compare-y">{#if comparisonMode === 'speed'}<span>300</span><span>200</span><span>100</span><span>0 km/h</span>{:else}<span>+1.5s</span><span>+0.75s</span><span>0s</span><span>−0.75s</span>{/if}</div><svg viewBox="0 0 600 220" preserveAspectRatio="none" aria-label={comparisonMode === 'speed' ? 'Lap speed comparison' : 'Lap time delta'}><g class="grid-lines"><line x1="20" y1="20" x2="590" y2="20"/><line x1="20" y1="76" x2="590" y2="76"/><line x1="20" y1="132" x2="590" y2="132"/><line x1="20" y1="188" x2="590" y2="188"/></g>{#if comparisonMode === 'speed'}{#if compareLap && showCompare}<path d={comparePath} class="chart-line compare-line"/>{/if}<path d={currentPath} class="chart-line current-line"/>{:else}<line x1="20" y1="104" x2="590" y2="104" class="delta-zero"/><path d={deltaPath} class="chart-line current-line"/>{/if}</svg></div><div class="compare-x"><span>START</span><span>SECTOR 2</span><span>FINISH</span></div><div class="delta-footer"><div><span class="delta-label">LAP DELTA</span><strong class:positive={selectedLap && compareLap && selectedLap.lap_time_s <= compareLap.lap_time_s} class:negative={selectedLap && compareLap && selectedLap.lap_time_s > compareLap.lap_time_s}>{selectedLap && compareLap ? `${selectedLap.lap_time_s <= compareLap.lap_time_s ? '−' : '+'}${Math.abs(selectedLap.lap_time_s - compareLap.lap_time_s).toFixed(3)}s` : '—'}</strong></div><span>{comparisonMode === 'delta' && !deltaPoints.length ? 'Delta data unavailable' : selectedLap && compareLap ? `Lap ${selectedLap.lap_number} ${selectedLap.lap_time_s <= compareLap.lap_time_s ? 'ahead of' : 'behind'} lap ${compareLap.lap_number}` : 'Select two laps to compare'}</span></div></section>
 						<section class="panel lap-details"><div class="panel-heading"><div><h2>Lap details</h2><p>Key telemetry channels</p></div><span class="lap-time-chip">{selectedLap ? formatLapTime(selectedLap.lap_time_s) : '—'}</span></div><div class="channel-list"><div><span>Throttle</span><strong>{samples.some((sample) => sample.throttle !== null) ? `${(samples.filter((sample) => sample.throttle !== null && sample.throttle > .95).length / Math.max(1, samples.filter((sample) => sample.throttle !== null).length) * 100).toFixed(0)}%` : 'N/A'}</strong><small>{samples.some((sample) => sample.throttle !== null) ? 'full throttle' : 'not available on AIM'}</small></div><div><span>Braking events</span><strong>{mapBrakingZones.length || '—'}</strong><small>{samples.some((sample) => sample.brake !== null) ? 'brake channel' : 'derived from deceleration'}</small></div><div><span>Max lateral G</span><strong>{samples.length ? (Math.max(...samples.map((sample) => Math.abs(sample.acc_lat))) / 9.80665).toFixed(2) : '—'}<small> g</small></strong><small>cornering force</small></div><div><span>Lean angle</span><strong>{samples.some((sample) => sample.lean !== null) ? `${Math.max(...samples.map((sample) => Math.abs(sample.lean ?? 0))).toFixed(0)}°` : 'N/A'}</strong><small>{samples.some((sample) => sample.lean !== null) ? 'peak lean' : 'not recorded'}</small></div></div><div class="channel-foot"><span class="channel-source">{selectedSession.device?.kind === 'aim_xrk' ? 'AIM XRK' : 'LMU'} DATA</span><span>10 Hz sample rate</span></div></section>
 					</div>
+					{/if}
 				{/if}
 			</div>
 		</main>
@@ -316,4 +354,9 @@
 	.demo-card{margin-top:18px;padding:16px;border:1px solid #2c3a33;border-radius:12px;background:#151b18;text-align:left}.demo-title{font-size:11px;letter-spacing:1.4px;color:#7fd6a4;font-weight:700;margin-bottom:6px}.demo-card p{margin:0 0 10px;font-size:13px;line-height:1.45;color:#9da9a1}.demo-email{font-family:ui-monospace,monospace;font-size:12px;color:#d7e0da;margin-bottom:12px;word-break:break-all}.demo-button{width:100%;cursor:pointer}
 	.logout-button{background:none;border:1px solid #2c3431;color:#c9d3cd;border-radius:8px;padding:6px 12px;font-size:12px;cursor:pointer}.logout-button:hover{border-color:#4a5650;color:#fff}
 	.load-error{margin:0 0 18px;padding:14px 16px;border:1px solid #7a2f2a;background:#2a1513;color:#ffb4ab;border-radius:10px;font-size:14px}
+	.auth-toggle{display:flex;gap:4px;padding:4px;margin:18px 0 14px;background:#151b18;border:1px solid #29322e;border-radius:10px}.auth-toggle button{flex:1;padding:8px 10px;border:0;border-radius:7px;background:none;color:#9da9a1;font-size:13px;font-weight:600;cursor:pointer}.auth-toggle button.active{background:#26302b;color:#f2f6f3}
+	.auth-hint{font-size:12px;color:#8c9891;margin:-4px 0 10px;text-align:left}.notice{margin:0 0 12px;padding:10px 12px;border:1px solid #2f5a42;background:#13231a;color:#a5e3c0;border-radius:8px;font-size:13px;text-align:left}
+	.detail-tabs{display:flex;gap:6px;margin:0 0 18px;border-bottom:1px solid #252b28}.detail-tabs button{background:none;border:0;border-bottom:2px solid transparent;color:#9da9a1;padding:9px 14px;font-size:13px;font-weight:600;cursor:pointer}.detail-tabs button.active{color:#f2f6f3;border-bottom-color:#7fd6a4}
+	.import-panel{margin:0 0 18px;padding:18px}.import-button{margin-right:8px}
+	.empty-state{display:flex;flex-direction:column;gap:6px;align-items:center;padding:44px 20px;border:1px dashed #2c3431;border-radius:12px;color:#9da9a1;font-size:14px}.empty-state strong{color:#f2f6f3;font-size:16px}
 </style>
