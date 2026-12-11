@@ -86,8 +86,9 @@ peak_decel real (m/s²), x real, y real` — zone = brake > 0.1 sustained ≥ 0.
 
 ## MCP tool contract (dev-engineer owns semantics)
 `list_sessions`, `get_lap_summary(session_id, lap_number?)`, `compare_laps(lap_a, lap_b)`,
-`find_braking_zones(session_id|lap_id)`, `corner_report(session_id, corner_index?)`. All read-only, run as the
-signed-in user (RLS applies).
+`find_braking_zones(session_id|lap_id)`, `corner_report(session_id, corner_index?)`. All read-only. Via the web UI / REST they run as the
+signed-in user (RLS applies). Via the hosted Supabase MCP in read_only mode they run as `supabase_read_only_user`, which bypasses RLS: this
+is acceptable ONLY for the single-owner demo project (all data is one owner's). Multi-owner deployments must not expose that MCP.
 
 ## Changelog
 - v1.1: throttle/brake/gear nullable (AIM log lacks them); lean derived for AIM; braking-zone fallback on acc_long. UI must tolerate nulls.
