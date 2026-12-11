@@ -2,7 +2,7 @@
 	// Engineer tab: renders public.session_engineer_report(p_session_id) (supabase/migrations/*_engineer_report.sql).
 	// Self-contained: give it the signed-in Supabase client and a session id. RLS applies (security invoker rpc).
 	import type { SupabaseClient } from '@supabase/supabase-js';
-	import { lang } from '$lib/i18n';
+	import { lang, t, tr } from '$lib/i18n';
 	import { cornerSuggestion, consistencyNote, reportSummary } from '$lib/engineerHints';
 
 	type Corner = {
@@ -84,65 +84,68 @@
 		return { W, H, left, bottom, bars, best, worst };
 	});
 
+	function nf(v: number, d: number) {
+		return new Intl.NumberFormat($lang === 'es' ? 'es-SV' : 'en-US', { minimumFractionDigits: d, maximumFractionDigits: d }).format(v);
+	}
 	function fmtLap(s: number | null | undefined) {
 		if (s === null || s === undefined) return '–';
 		const m = Math.floor(s / 60);
 		return `${m}:${(s - m * 60).toFixed(3).padStart(6, '0')}`;
 	}
 	function num(v: number | null | undefined, digits = 0, unit = '') {
-		return v === null || v === undefined ? '–' : `${Number(v).toFixed(digits)}${unit}`;
+		return v === null || v === undefined ? '–' : `${nf(Number(v), digits)}${unit}`;
 	}
 	function brakeText(m: number | null | undefined) {
-		if (m === null || m === undefined) return 'no brake zone';
-		if (Math.abs(m) <= 2) return 'same brake point';
-		return m > 0 ? `brakes ${m} m later` : `brakes ${-m} m earlier`;
+		if (m === null || m === undefined) return tr('eng.noBrakeZone');
+		if (Math.abs(m) <= 2) return tr('eng.sameBrake');
+		return m > 0 ? tr('eng.brakesLater', { m }) : tr('eng.brakesEarlier', { m: -m });
 	}
 	function signed(v: number | null | undefined, digits = 0, unit = '') {
 		if (v === null || v === undefined) return '–';
 		const n = Number(v);
-		return `${n > 0 ? '+' : ''}${n.toFixed(digits)}${unit}`;
+		return `${n > 0 ? '+' : ''}${nf(n, digits)}${unit}`;
 	}
 </script>
 
 <section class="eng">
 	{#if !supabase}
-		<div class="eng-empty">Sign in to Supabase to see the engineer report.</div>
+		<div class="eng-empty">{$t('eng.signIn')}</div>
 	{:else if loading && !report}
-		<div class="eng-empty"><span class="pulse"></span>Running the race-engineer analysis…</div>
+		<div class="eng-empty"><span class="pulse"></span>{$t('eng.running')}</div>
 	{:else if error}
-		<div class="eng-empty eng-error">Engineer report failed: {error}</div>
+		<div class="eng-empty eng-error">{$t('eng.failed')}: {error}</div>
 	{:else if report}
 		<div class="cards">
 			<div class="card">
-				<div class="label">BEST LAP</div>
+				<div class="label">{$t('eng.bestLap')}</div>
 				<div class="value">{fmtLap(report.best_lap?.lap_time_s)}</div>
-				<div class="foot">{report.best_lap ? `lap ${report.best_lap.lap_number}` : 'no complete valid lap'}</div>
+				<div class="foot">{report.best_lap ? $t('eng.lapN', { n: report.best_lap.lap_number }) : $t('eng.noValidLap')}</div>
 			</div>
 			<div class="card">
-				<div class="label">IDEAL LAP</div>
+				<div class="label">{$t('eng.idealLap')}</div>
 				<div class="value accent">{fmtLap(report.ideal_lap?.ideal_lap_time_s)}</div>
-				<div class="foot">best corners stitched together</div>
+				<div class="foot">{$t('eng.idealFoot')}</div>
 			</div>
 			<div class="card">
-				<div class="label">ON THE TABLE</div>
-				<div class="value">{report.ideal_lap ? `${report.ideal_lap.gain_s.toFixed(3)} s` : '–'}</div>
-				<div class="foot">{report.corners.filter((c) => c.gain_s >= 0.03).length} corners with ≥ 0.03 s</div>
+				<div class="label">{$t('eng.onTable')}</div>
+				<div class="value">{report.ideal_lap ? `${nf(report.ideal_lap.gain_s, 3)} s` : '–'}</div>
+				<div class="foot">{$t('eng.cornersWith', { n: report.corners.filter((c) => c.gain_s >= 0.03).length })}</div>
 			</div>
 			<div class="card">
-				<div class="label">CONSISTENCY</div>
-				<div class="value">{report.consistency.lap_time_stddev_s !== null ? `±${report.consistency.lap_time_stddev_s.toFixed(3)} s` : '–'}</div>
-				<div class="foot">{report.consistency.clean_laps} clean of {report.consistency.valid_laps} valid laps</div>
+				<div class="label">{$t('eng.consistency')}</div>
+				<div class="value">{report.consistency.lap_time_stddev_s !== null ? `±${nf(report.consistency.lap_time_stddev_s, 3)} s` : '–'}</div>
+				<div class="foot">{$t('eng.cleanOf', { clean: report.consistency.clean_laps, valid: report.consistency.valid_laps })}</div>
 			</div>
 		</div>
 
 		<div class="grid">
 			<div class="panel">
-				<div class="head"><h2>Engineer's notes</h2><p>{report.session.vehicle} · {report.session.track}</p></div>
+				<div class="head"><h2>{$t('eng.notes')}</h2><p>{report.session.vehicle} · {report.session.track}</p></div>
 				<ul class="summary">
 					{#each reportSummary(report, $lang) as line}<li>{line}</li>{/each}
 				</ul>
 				{#if suggestionsL.length}
-					<div class="sub">WHAT TO TRY NEXT RUN</div>
+					<div class="sub">{$t('eng.tryNext')}</div>
 					<ol class="suggestions">
 						{#each suggestionsL.slice(0, 5) as s}<li>{s}</li>{/each}
 					</ol>
@@ -150,12 +153,12 @@
 			</div>
 
 			<div class="panel">
-				<div class="head"><h2>Lap-time consistency</h2><p>valid laps · best lap highlighted</p></div>
+				<div class="head"><h2>{$t('eng.lapConsistency')}</h2><p>{$t('eng.lapConsistencySub')}</p></div>
 				{#if chart}
-					<svg viewBox={`0 0 ${chart.W} ${chart.H}`} class="lapchart" role="img" aria-label="Lap times">
+					<svg viewBox={`0 0 ${chart.W} ${chart.H}`} class="lapchart" role="img" aria-label={$t("eng.lapTimes")}>
 						<line x1={chart.left} x2={chart.W - 4} y1={chart.H - chart.bottom} y2={chart.H - chart.bottom} class="axis" />
 						<text x={chart.left - 6} y={chart.H - chart.bottom} class="tick" text-anchor="end">{fmtLap(chart.best)}</text>
-						<text x={chart.left - 6} y={22} class="tick" text-anchor="end">+{(chart.worst - chart.best).toFixed(2)} s</text>
+						<text x={chart.left - 6} y={22} class="tick" text-anchor="end">+{nf(chart.worst - chart.best, 2)} s</text>
 						{#each chart.bars as b}
 							<rect x={b.x} y={b.y} width={b.w} height={b.h} rx="3"
 								class={b.best ? 'bar best' : b.lap.is_clean ? 'bar' : 'bar dirty'} />
@@ -165,26 +168,26 @@
 							<text x={b.x + b.w / 2} y={chart.H - 7} class="tick" text-anchor="middle">L{b.lap.lap_number}</text>
 						{/each}
 					</svg>
-					<p class="note">Bars grow with time lost to the best lap, scaled to the clean laps. Grey: outside 107% of best (bar capped, not used for corner stats).</p>
+					<p class="note">{$t('eng.chartNote')}</p>
 				{:else}
-					<div class="eng-empty small">No valid laps to chart.</div>
+					<div class="eng-empty small">{$t('eng.noLapsChart')}</div>
 				{/if}
 			</div>
 		</div>
 
 		<div class="panel">
 			<div class="head">
-				<h2>Corners ranked by time available</h2>
-				<p>Best lap vs the fastest clean lap through each corner · speeds km/h · distances m from the line</p>
+				<h2>{$t('eng.cornersTitle')}</h2>
+				<p>{$t('eng.cornersSub')}</p>
 			</div>
 			{#if report.corners.length}
 				<div class="table-wrap">
 					<table>
 						<thead>
 							<tr>
-								<th>Corner</th><th class="gaincol">Gain</th><th>Fastest</th><th>Brake pt</th>
-								<th>Entry / Min / Exit</th><th>Peak g</th><th>Brake pt ±</th><th>Min speed ±</th>
-								<th>{isBike ? 'Lean max (±)' : 'Throttle at'}</th><th>Fastest lap did</th>
+								<th>{$t('eng.th.corner')}</th><th class="gaincol">{$t('eng.th.gain')}</th><th>{$t('eng.th.fastest')}</th><th>{$t('eng.th.brake')}</th>
+								<th>{$t('eng.th.speeds')}</th><th>{$t('eng.th.peakG')}</th><th>{$t('eng.th.brakeSd')}</th><th>{$t('eng.th.minSd')}</th>
+								<th>{isBike ? $t('eng.th.lean') : $t('eng.th.throttle')}</th><th>{$t('eng.th.did')}</th>
 							</tr>
 						</thead>
 						<tbody>
@@ -193,7 +196,7 @@
 									<td class="corner">{c.corner}</td>
 									<td class="gaincol">
 										<div class="gainbar"><i style={`width:${Math.max(2, (c.gain_s / maxGain) * 100)}%`}></i></div>
-										<span class={c.gain_s >= 0.1 ? 'hot' : ''}>{c.gain_s.toFixed(3)} s</span>
+										<span class={c.gain_s >= 0.1 ? 'hot' : ''}>{nf(c.gain_s, 3)} s</span>
 									</td>
 									<td>L{c.fastest_lap}</td>
 									<td>{num(c.brake_point_m)}</td>
@@ -201,13 +204,13 @@
 									<td>{num(c.peak_decel_g, 2)}</td>
 									<td class={(c.braking.brake_point_sd_m ?? 0) > 10 ? 'warn' : ''}>±{num(c.braking.brake_point_sd_m, 0)}</td>
 									<td class={(c.min_speed_sd_kmh ?? 0) > 4 ? 'warn' : ''}>±{num(c.min_speed_sd_kmh, 1)}</td>
-									<td>{isBike ? (c.lean ? `${c.lean.max_deg.toFixed(1)}° (±${num(c.lean.sd_deg, 1)})` : '–') : num(c.drive_point_m)}</td>
+									<td>{isBike ? (c.lean ? `${nf(c.lean.max_deg, 1)}° (±${num(c.lean.sd_deg, 1)})` : '–') : num(c.drive_point_m)}</td>
 									<td class="did">
-										{#if c.gain_s < 0.03}<span class="muted">best lap was already fastest here</span>
+										{#if c.gain_s < 0.03}<span class="muted">{$t('eng.alreadyFastest')}</span>
 										{:else}
 											{brakeText(c.vs_fastest.brake_later_m)},
-											{signed(c.vs_fastest.min_speed_kmh, 1, ' km/h min')},
-											{signed(c.vs_fastest.exit_speed_kmh, 1, ' exit')}{#if isBike && c.vs_fastest.lean_deg !== null}, {signed(c.vs_fastest.lean_deg, 1, '° lean')}{/if}
+											{signed(c.vs_fastest.min_speed_kmh, 1, ' km/h ' + tr('eng.min'))},
+											{signed(c.vs_fastest.exit_speed_kmh, 1, ' ' + tr('eng.exit'))}{#if isBike && c.vs_fastest.lean_deg !== null}, {signed(c.vs_fastest.lean_deg, 1, '° ' + tr('eng.lean'))}{/if}
 										{/if}
 										{#if consistencyNote(c, $lang)}<small>{consistencyNote(c, $lang)}</small>{/if}
 									</td>
@@ -218,12 +221,12 @@
 				</div>
 				<p class="note">
 					{isBike
-						? 'Bike log: no brake or throttle sensors, so braking comes from deceleration and lean from lateral g.'
-						: 'Brake point = first braking zone before the apex. Throttle at = first point after the apex with ≥ 50% throttle.'}
-					Corners are detected from the best lap (T1…Tn in lap order).
+						? $t('eng.noteBike')
+						: $t('eng.noteCar')}
+					{$t('eng.noteCorners')}
 				</p>
 			{:else}
-				<div class="eng-empty small">No corner analysis: this session has no complete valid lap.</div>
+				<div class="eng-empty small">{$t('eng.noCorners')}</div>
 			{/if}
 		</div>
 	{/if}
