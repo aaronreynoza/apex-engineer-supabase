@@ -6,6 +6,7 @@
 	import { lang } from '$lib/i18n';
 	import { compareHint } from '$lib/engineerHints';
 	import CompareReplay from '$lib/compare/CompareReplay.svelte';
+	import { t } from '$lib/i18n';
 
 	type LapRef = { id: string; lap_number: number; lap_time_s: number; is_valid: boolean };
 	type SessionRef = { id: string; best_lap_id?: string | null; device?: { vehicle_type: string } | null; laps?: LapRef[] };
@@ -20,8 +21,11 @@
 		supabase,
 		session,
 		cursor = $bindable(null),
-		oncursor
-	}: { supabase: SupabaseClient | null; session: SessionRef; cursor?: number | null; oncursor?: (dist: number | null) => void } = $props();
+		oncursor,
+		defaultA = '',
+		defaultB = ''
+	}: { supabase: SupabaseClient | null; session: SessionRef; cursor?: number | null; oncursor?: (dist: number | null) => void;
+		defaultA?: string; defaultB?: string } = $props();
 
 	const validLaps = $derived((session?.laps ?? []).filter((l) => l.is_valid).sort((a, b) => a.lap_number - b.lap_number));
 	const allLaps = $derived([...(session?.laps ?? [])].sort((a, b) => a.lap_number - b.lap_number));
@@ -29,10 +33,14 @@
 
 	let lapA = $state('');
 	let lapB = $state('');
-	// Defaults: A = best valid lap, B = the most recent other valid lap.
+	// Defaults: the pair picked on the Telemetry tab (defaultA/defaultB), else A = best valid lap, B = most recent other valid lap.
 	$effect(() => {
 		const laps = validLaps;
 		if (!laps.length) return;
+		if (!lapA && defaultA && defaultB && defaultA !== defaultB && allLaps.some((l) => l.id === defaultA) && allLaps.some((l) => l.id === defaultB)) {
+			lapA = defaultA;
+			lapB = defaultB;
+		}
 		if (!lapA || !allLaps.some((l) => l.id === lapA)) {
 			const best = laps.find((l) => l.id === session.best_lap_id) ?? [...laps].sort((a, b) => a.lap_time_s - b.lap_time_s)[0];
 			lapA = best.id;
@@ -309,7 +317,7 @@
 			<div class="stack">
 				{#each charts as c (c.key)}
 					<div class="row">
-						<div class="lab">{c.title}<small>{c.unit}</small></div>
+						<div class="lab">{c.title}<small>{c.unit}</small>{#if c.key === 'delta'}<small class="dl lose">▲ {$t('compare.behind', { lap: lapLabel(lapB) })}</small><small class="dl gain">▼ {$t('compare.ahead', { lap: lapLabel(lapB) })}</small>{/if}</div>
 						<svg viewBox={`0 0 ${W} ${c.H}`} preserveAspectRatio="none" style={`height:${c.H}px`} class="ch"
 							onpointermove={onMove} onpointerdown={onMove} role="presentation">
 							{#each corners as k}
@@ -369,7 +377,7 @@
 	.stack{padding:0 12px 4px;position:relative}
 	.row{display:grid;grid-template-columns:92px minmax(0,1fr);align-items:stretch;border-top:1px solid #1f2622}
 	.lab{font:9px 'DM Mono',monospace;color:#8c9890;padding:8px 6px 0 4px;letter-spacing:.4px}
-	.lab small{display:block;color:#5f6c64;margin-top:3px}
+	.lab small{display:block;color:#5f6c64;margin-top:3px}.lab small.dl{font-size:8px;margin-top:4px}.lab small.dl.lose{color:#ef8068}.lab small.dl.gain{color:#3ecf8e}
 	.ch{width:100%;display:block;cursor:crosshair;touch-action:none}
 	.cband{fill:#ffffff05}
 	.zero{stroke:#3a443e;stroke-dasharray:3 4;stroke-width:1}

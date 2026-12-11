@@ -24,6 +24,8 @@ const es: Record<string, string> = {
 	'replay.position': 'Posición de la repetición (distancia de la vuelta A)',
 	'replay.lean': 'INCLINACIÓN',
 	'replay.leanLeft': 'I',
-	'replay.leanRight': 'D'
+	'replay.leanRight': 'D',
+	'compare.behind': '{lap} atrás',
+	'compare.ahead': '{lap} adelante'
 };
 export default es;

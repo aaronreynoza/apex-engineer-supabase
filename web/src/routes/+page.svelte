@@ -359,7 +359,7 @@
 					<section class="page-heading detail-heading"><div><div class="eyebrow"><button on:click={() => view = 'sessions'}>SESSIONS</button><span> / SESSION DETAIL</span></div><h1>{selectedSession.track}</h1><p>{selectedSession.vehicle} <span class="dot-sep">·</span> {selectedSession.driver ?? 'Driver not recorded'} <span class="dot-sep">·</span> {selectedSession.started_at ? new Date(selectedSession.started_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : 'Date not recorded'}</p></div><div class="heading-actions"><button class="secondary"><span class="download-icon">↓</span> Export</button><button class="primary" on:click={() => view = 'sessions'}>All sessions</button></div></section>
 					<div class="detail-tabs" role="tablist"><button role="tab" aria-selected={detailTab === 'telemetry'} class:active={detailTab === 'telemetry'} on:click={() => detailTab = 'telemetry'}>Telemetry</button><button role="tab" aria-selected={detailTab === 'compare'} class:active={detailTab === 'compare'} on:click={() => detailTab = 'compare'}>Compare</button><button role="tab" aria-selected={detailTab === 'engineer'} class:active={detailTab === 'engineer'} on:click={() => detailTab = 'engineer'}>Engineer</button></div>
 					{#if detailTab === 'compare'}
-						{#key selectedSession.id}<CompareTab {supabase} session={selectedSession} bind:cursor={compareCursor} />{/key}
+						{#key selectedSession.id}<CompareTab {supabase} session={selectedSession} bind:cursor={compareCursor} defaultA={selectedLapId} defaultB={compareLapId} />{/key}
 					{:else if detailTab === 'engineer'}
 						{#key selectedSession.id}<EngineerTab {supabase} sessionId={selectedSession.id} />{/key}
 					{:else}

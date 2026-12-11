@@ -23,6 +23,8 @@ const en: Record<string, string> = {
 	'replay.position': 'Replay position (lap A distance)',
 	'replay.lean': 'LEAN',
 	'replay.leanLeft': 'L',
-	'replay.leanRight': 'R'
+	'replay.leanRight': 'R',
+	'compare.behind': '{lap} behind',
+	'compare.ahead': '{lap} ahead'
 };
 export default en;
