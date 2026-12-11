@@ -42,14 +42,22 @@ try:
     check("tools/list has the 7 tools",sorted(names)==sorted(["list_sessions","session_engineer_report","get_lap_summary","compare_laps","corner_report","find_braking_zones","lap_delta"]))
     check("bad json -> parse error",http("POST",F,td,raw=b"{nope",key=None)[1]["error"]["code"]==-32700)
     check("unknown method -> -32601",rpc(td,"nope")[1]["error"]["code"]==-32601)
-    # demo user: sees 4 shared
-    e,t=call(td,"list_sessions",{}); sess=json.loads(t); check("demo sees 4 shared sessions",not e and len(sess)==4)
+    # demo user: sees every shared session (count taken from the DB)
+    nshared=len(http("GET",URL+"/rest/v1/sessions?select=id&is_shared=eq.true",SVC,key=SVC)[1])
+    e,t=call(td,"list_sessions",{}); sess=json.loads(t); check(f"demo sees the {nshared} shared sessions",not e and len(sess)==nshared)
     sid=[s for s in sess if s["best_lap_number"] and "2026-04" in s["source_file"]][0]["session_id"]
     e,t=call(td,"session_engineer_report",{"session_id":sid}); d=json.loads(t); check("session_engineer_report ideal gain 1.471",not e and abs(d["ideal_lap"]["gain_s"]-1.471)<0.01)
     e,t=call(td,"compare_laps",{"session_id":sid,"lap_a":6,"lap_b":3}); check("compare_laps B minus A has corners",not e and "corners" in json.loads(t))
     e,t=call(td,"get_lap_summary",{"session_id":sid,"lap_number":6}); check("get_lap_summary lap 6",not e and json.loads(t)["laps"][0]["lap_number"]==6)
     e,t=call(td,"corner_report",{"session_id":sid,"corner_index":1}); check("corner_report T1",not e)
     e,t=call(td,"find_braking_zones",{"session_id":sid}); check("find_braking_zones",not e)
+    # largest real results: always complete JSON or a clean isError, never a cut-off payload
+    lid=json.loads(call(td,"compare_laps",{"session_id":sid,"lap_a":6,"lap_b":3})[1])
+    for nm,a in [("lap_delta",{"lap_a_id":lid["lap_a"]["lap_id"],"lap_b_id":lid["lap_b"]["lap_id"],"step_m":10}),("corner_report",{"session_id":sid}),("find_braking_zones",{"session_id":sid}),("session_engineer_report",{"session_id":sid})]:
+        e,t=call(td,nm,a)
+        try: ok=e is True or json.loads(t) is not None
+        except Exception: ok=False
+        check(f"{nm} biggest call is valid JSON or isError ({len(t)} chars)",ok)
     # validation
     check("non-uuid rejected",call(td,"get_lap_summary",{"session_id":"x'; drop table sessions;--"})[0] is True)
     check("lap out of range rejected",call(td,"compare_laps",{"session_id":sid,"lap_a":0,"lap_b":99})[0] is True)
@@ -60,7 +68,7 @@ try:
     tb=login(em,pw)
     dev=http("GET",URL+"/rest/v1/devices?select=id&kind=eq.lmu",SVC,key=SVC)[1][0]["id"]
     c,r=http("POST",URL+"/rest/v1/sessions?select=id",SVC,{"owner_id":os.environ["LOADER_OWNER_ID"],"device_id":dev,"source_file":"mcp-private","track":"x","vehicle":"x"},key=SVC,hdr={"Prefer":"return=representation"}); priv=r[0]["id"]
-    e,t=call(tb,"list_sessions",{}); s2=json.loads(t); check("fresh user sees only the 4 shared",not e and len(s2)==4 and priv not in t)
+    e,t=call(tb,"list_sessions",{}); s2=json.loads(t); check(f"fresh user sees only the {nshared} shared",not e and len(s2)==nshared and priv not in t)
     e,t=call(tb,"get_lap_summary",{"session_id":priv}); check("fresh user cannot read someone's private session",("laps" not in t) or json.loads(t).get("laps") in ([],None))
     e,t=call(tb,"session_engineer_report",{"session_id":sid}); check("fresh user can use shared session",not e and "ideal_lap" in t)
 finally:

@@ -26,6 +26,26 @@ const CHECK: Record<string, (v: unknown, n: string) => unknown> = {
   step_m: (v, n) => num(v, n, 10, 1000),
 };
 
+// How to ask for less when a result is over the size cap (per tool).
+const NARROW: Record<string, string> = {
+  lap_delta: "pass a larger step_m (e.g. 100 or 200)",
+  find_braking_zones: "pass lap_id for one lap instead of session_id",
+  get_lap_summary: "pass lap_number for one lap",
+  corner_report: "pass corner_index for one corner",
+};
+
+// Serialise a tool result for the model. A result is never cut mid-JSON: over the cap it becomes an error that
+// says what was too big and which argument narrows it.
+export function capOutput(name: string, data: unknown, max: number): { text: string; isError: boolean } {
+  const out = JSON.stringify(data) ?? "null";
+  if (out.length <= max) return { text: out, isError: false };
+  const how = NARROW[name] ?? "ask about one lap or one corner";
+  return {
+    text: `${name} result too large (${out.length} characters, limit ${max}); nothing returned. Narrow the request: ${how}.`,
+    isError: true,
+  };
+}
+
 export const TOOLS = TOOL_DEFS.map((t) => {
   const required: string[] = (t.inputSchema.required as string[]) ?? [];
   return {

@@ -3,7 +3,7 @@
 // The service-role key is never read or used here.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { INSTRUCTIONS, TOOLS, type Json } from "./tools.ts";
+import { capOutput, INSTRUCTIONS, TOOLS, type Json } from "./tools.ts";
 
 const PROTOCOLS = ["2025-06-18", "2025-03-26", "2024-11-05"];
 const MAX_BODY = 64 * 1024;
@@ -86,9 +86,8 @@ Deno.serve(async (req) => {
         const rpcArgs = tool.build((params?.arguments as Json) ?? {});
         const { data, error } = await sb.rpc(tool.rpc, rpcArgs);
         if (error) return text(`${tool.name} failed: ${error.message}`, true);
-        let out = JSON.stringify(data);
-        if (out.length > MAX_OUT) out = out.slice(0, MAX_OUT) + `\n[truncated at ${MAX_OUT} characters; ask for one lap/corner]`;
-        return text(out);
+        const out = capOutput(tool.name, data, MAX_OUT);
+        return text(out.text, out.isError);
       } catch (e) {
         return text(`invalid arguments: ${(e as Error).message}`, true);
       }
