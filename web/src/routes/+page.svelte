@@ -8,6 +8,7 @@
 	import MapLayer from '$lib/MapLayer.svelte';
 	import { georefFor, withGeo } from '$lib/map/georef';
 	import PlayControls from '$lib/PlayControls.svelte';
+	import { indexAtDistance } from '$lib/replay';
 	import LangToggle from '$lib/LangToggle.svelte';
 	import { initLang, t, lang } from '$lib/i18n';
 	import { formatLapTime, type BrakingZone, type Lap, type Sample, type Session } from '$lib/telemetry';
@@ -49,6 +50,12 @@
 	$: samples = selectedLap?.samples ?? [];
 	$: playSample = samples[playIndex] ?? null;
 	$: playMarker = validPoints.length && playSample && playSample.x !== null && playSample.y !== null ? mapPosition(playSample.x, playSample.y) : null;
+	// dev-replay: the replay cursor follows you between tabs: Telemetry (sample index) <-> Compare (lap distance, m).
+	$: syncReplayCursor(detailTab);
+	function syncReplayCursor(tab: typeof detailTab) {
+		if (tab === 'compare') compareCursor = playSample ? playSample.dist : compareCursor;
+		else if (compareCursor !== null && samples.length) playIndex = indexAtDistance(samples, compareCursor);
+	}
 	$: accelCursorX = samples.length > 1 ? 48 + (playIndex / (samples.length - 1)) * 540 : null;
 	$: speedCursorX = playSample && samples.length ? 20 + (playSample.dist / (samples[samples.length - 1].dist || 1)) * 570 : null;
 	$: geoSamples = withGeo(samples, georefFor(selectedSession?.track));

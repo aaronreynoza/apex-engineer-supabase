@@ -1,5 +1,7 @@
 # Apex Engineer: race telemetry on Supabase
 
+🇸🇻 [Leer en español](README.es.md)
+
 Telemetry from two very different devices, unified into **one data model**, stored in **Supabase**, shown in a
 **SvelteKit** web UI, and opened to **Claude** through the Supabase MCP so it can act as your race engineer.
 
