@@ -17,6 +17,7 @@
 	let supabase: SupabaseClient | null = null;
 	let configured = Boolean(env.PUBLIC_SUPABASE_URL && env.PUBLIC_SUPABASE_ANON_KEY);
 	let userEmail = '';
+	let currentUserId = '';
 	let email = '';
 	let password = '';
 	let authError = '';
@@ -81,12 +82,23 @@
 			supabase = createClient(url, key);
 			supabase.auth.getSession().then(({ data }) => {
 				userEmail = data.session?.user.email ?? '';
-				if (userEmail) void loadSessions();
+				if (userEmail) { currentUserId = data.session?.user.id ?? ''; void loadSessions(); }
 				else telemetryLoading = false;
 			});
 			supabase.auth.onAuthStateChange((_event, session) => {
 				userEmail = session?.user.email ?? '';
-				if (session && _event === 'SIGNED_IN' && !sessions.length) void loadSessions();
+				const nextUserId = session?.user.id ?? '';
+				// Token refreshes keep the same user: leave state alone. A different account
+				// (sign out/in, or a switch made in another tab) must never see the previous
+				// account's cached sessions, so drop everything account-scoped and reload.
+				if (_event === 'SIGNED_OUT' || nextUserId !== currentUserId) {
+					sessions = [];
+					selectedSession = emptySession;
+					view = 'sessions';
+					currentUserId = nextUserId;
+					if (nextUserId) void loadSessions();
+					else telemetryLoading = false;
+				}
 			});
 		}
 	});
