@@ -6,7 +6,7 @@
 	import { lang } from '$lib/i18n';
 	import { compareHint } from '$lib/engineerHints';
 	import CompareReplay from '$lib/compare/CompareReplay.svelte';
-	import { t } from '$lib/i18n';
+	import { t, tr } from '$lib/i18n';
 
 	type LapRef = { id: string; lap_number: number; lap_time_s: number; is_valid: boolean };
 	type SessionRef = { id: string; best_lap_id?: string | null; device?: { vehicle_type: string } | null; laps?: LapRef[] };
@@ -147,19 +147,19 @@
 		const dl = delta.map((p) => ({ d: p.dist_m, v: p.delta_s }));
 		const dmax = Math.max(0.1, ...dl.map((p) => Math.abs(p.v ?? 0)));
 		const list = [
-			{ key: 'delta', title: 'Δ time (B − A)', unit: 's', H: 92, lo: -dmax * 1.1, hi: dmax * 1.1, a: dl, b: null as null | { d: number; v: number | null }[], zero: true },
-			{ key: 'speed', title: 'Speed', unit: 'km/h', H: 120, lo: slo, hi: shi, a: speedA, b: speedB, zero: false }
+			{ key: 'delta', title: tr('cmp.ch.delta'), unit: 's', H: 92, lo: -dmax * 1.1, hi: dmax * 1.1, a: dl, b: null as null | { d: number; v: number | null }[], zero: true },
+			{ key: 'speed', title: tr('cmp.ch.speed'), unit: 'km/h', H: 120, lo: slo, hi: shi, a: speedA, b: speedB, zero: false }
 		];
 		if (!isBike) {
-			list.push({ key: 'throttle', title: 'Throttle', unit: '%', H: 70, lo: -4, hi: 104, a: series(ptsA, 1, (p) => p.throttle === null ? null : p.throttle * 100), b: series(ptsB, scaleB, (p) => p.throttle === null ? null : p.throttle * 100), zero: false });
-			list.push({ key: 'brake', title: 'Brake', unit: '%', H: 70, lo: -4, hi: 104, a: series(ptsA, 1, (p) => p.brake === null ? null : p.brake * 100), b: series(ptsB, scaleB, (p) => p.brake === null ? null : p.brake * 100), zero: false });
+			list.push({ key: 'throttle', title: tr('cmp.ch.throttle'), unit: '%', H: 70, lo: -4, hi: 104, a: series(ptsA, 1, (p) => p.throttle === null ? null : p.throttle * 100), b: series(ptsB, scaleB, (p) => p.throttle === null ? null : p.throttle * 100), zero: false });
+			list.push({ key: 'brake', title: tr('cmp.ch.brake'), unit: '%', H: 70, lo: -4, hi: 104, a: series(ptsA, 1, (p) => p.brake === null ? null : p.brake * 100), b: series(ptsB, scaleB, (p) => p.brake === null ? null : p.brake * 100), zero: false });
 		} else {
 			const ga = smooth(series(ptsA, 1, (p) => p.acc_long / 9.80665)), gb = smooth(series(ptsB, scaleB, (p) => p.acc_long / 9.80665));
 			const [glo, ghi] = range([...ga, ...gb].map((p) => p.v));
-			list.push({ key: 'accel', title: 'Long. accel (brake < 0, smoothed)', unit: 'g', H: 80, lo: glo, hi: ghi, a: ga, b: gb, zero: true });
+			list.push({ key: 'accel', title: tr('cmp.ch.accel'), unit: 'g', H: 80, lo: glo, hi: ghi, a: ga, b: gb, zero: true });
 			const la = series(ptsA, 1, (p) => p.lean), lb = series(ptsB, scaleB, (p) => p.lean);
 			const [llo, lhi] = range([...la, ...lb].map((p) => p.v));
-			list.push({ key: 'lean', title: 'Lean (left +)', unit: '°', H: 80, lo: llo, hi: lhi, a: la, b: lb, zero: true });
+			list.push({ key: 'lean', title: tr('cmp.ch.lean'), unit: '°', H: 80, lo: llo, hi: lhi, a: la, b: lb, zero: true });
 		}
 		return list.map((c) => ({ ...c, pa: path(c.a, c.lo, c.hi, c.H), pb: c.b ? path(c.b, c.lo, c.hi, c.H) : '',
 			zeroY: 6 + (1 - (0 - c.lo) / (c.hi - c.lo || 1)) * (c.H - 12) }));
@@ -232,12 +232,12 @@
 
 <section class="cmp">
 	<div class="bar">
-		<label>LAP A <select bind:value={lapA}>{#each allLaps as l}<option value={l.id}>L{l.lap_number} · {fmtLap(l.lap_time_s)}{l.is_valid ? '' : ' (invalid)'}</option>{/each}</select></label>
-		<span class="vs">vs</span>
-		<label>LAP B <select bind:value={lapB}>{#each allLaps as l}<option value={l.id} disabled={l.id === lapA}>L{l.lap_number} · {fmtLap(l.lap_time_s)}{l.is_valid ? '' : ' (invalid)'}</option>{/each}</select></label>
+		<label>{$t('cmp.lapA')} <select bind:value={lapA}>{#each allLaps as l}<option value={l.id}>L{l.lap_number} · {fmtLap(l.lap_time_s)}{l.is_valid ? '' : ' ' + $t('cmp.invalid')}</option>{/each}</select></label>
+		<span class="vs">{$t("cmp.vs")}</span>
+		<label>{$t('cmp.lapB')} <select bind:value={lapB}>{#each allLaps as l}<option value={l.id} disabled={l.id === lapA}>L{l.lap_number} · {fmtLap(l.lap_time_s)}{l.is_valid ? '' : ' ' + $t('cmp.invalid')}</option>{/each}</select></label>
 		<div class="readout">
 			{#if cmp && !cmp.error}
-				<span class="tot {cmp.total_delta_s > 0 ? 'lose' : 'gain'}">{lapLabel(lapB)} {signed(cmp.total_delta_s, 3, ' s')} vs {lapLabel(lapA)}</span>
+				<span class="tot {cmp.total_delta_s > 0 ? 'lose' : 'gain'}">{lapLabel(lapB)} {signed(cmp.total_delta_s, 3, ' s')} {$t('cmp.vs')} {lapLabel(lapA)}</span>
 			{/if}
 			{#if cursor !== null}
 				<span>@ {cursor.toFixed(0)} m</span>
@@ -245,24 +245,24 @@
 				<span class="b">B {curB ? (curB.speed * 3.6).toFixed(0) : '–'} km/h</span>
 				<span class={curDelta !== null && curDelta > 0 ? 'lose' : 'gain'}>Δ {signed(curDelta, 2, ' s')}</span>
 			{/if}
-			{#if loading}<span class="muted">loading…</span>{/if}
+			{#if loading}<span class="muted">{$t('cmp.loading')}</span>{/if}
 		</div>
 	</div>
 
 	{#if ptsA.length > 1}<CompareReplay points={ptsA} bind:cursor {oncursor} />{/if}
 
 	{#if !supabase}
-		<div class="empty">Sign in to compare laps.</div>
+		<div class="empty">{$t('cmp.signIn')}</div>
 	{:else if validLaps.length < 2 && allLaps.length < 2}
-		<div class="empty">This session needs at least two laps to compare.</div>
+		<div class="empty">{$t('cmp.needTwo')}</div>
 	{:else if error}
-		<div class="empty err">Compare failed: {error}</div>
+		<div class="empty err">{$t('cmp.failed')}: {error}</div>
 	{:else if cmp?.error}
 		<div class="empty err">{cmp.error}</div>
 	{:else}
 		<div class="grid">
 			<div class="panel">
-				<div class="head"><h2>Racing lines</h2><p><i class="sw a"></i>{lapLabel(lapA)} <i class="sw b"></i>{lapLabel(lapB)} · corners from the best lap</p></div>
+				<div class="head"><h2>{$t('cmp.lines')}</h2><p><i class="sw a"></i>{lapLabel(lapA)} <i class="sw b"></i>{lapLabel(lapB)} · {$t('cmp.cornersFromBest')}</p></div>
 				{#if map}
 					<svg viewBox={`0 0 ${MW} ${MH}`} class="map">
 						<path d={map.a} class="ln-shadow" />
@@ -286,10 +286,10 @@
 			</div>
 
 			<div class="panel">
-				<div class="head"><h2>Where the time goes</h2><p>B minus A per corner · click a row to jump the cursor</p></div>
+				<div class="head"><h2>{$t('cmp.where')}</h2><p>{$t('cmp.whereSub')}</p></div>
 				<div class="table-wrap">
 					<table>
-						<thead><tr><th>Corner</th><th class="losscol">Time</th><th>Brake pt</th><th>Min</th><th>Exit</th><th>{isBike ? 'Lean' : 'Throttle'}</th></tr></thead>
+						<thead><tr><th>{$t('eng.th.corner')}</th><th class="losscol">{$t('cmp.th.time')}</th><th>{$t('eng.th.brake')}</th><th>{$t('cmp.th.min')}</th><th>{$t('cmp.th.exit')}</th><th>{isBike ? $t('cmp.th.lean') : $t('cmp.th.throttle')}</th></tr></thead>
 						<tbody>
 							{#each ranked as c}
 								<tr onclick={() => setCursor(cornerMid(c.corner_index))} class:sel={cursor !== null && cornerMid(c.corner_index) !== null && Math.abs((cornerMid(c.corner_index) ?? 0) - cursor) < 60}>
@@ -313,7 +313,7 @@
 		</div>
 
 		<div class="panel">
-			<div class="head"><h2>Channels over distance</h2><p><i class="sw a"></i>{lapLabel(lapA)} <i class="sw b"></i>{lapLabel(lapB)} · hover or drag to move the cursor{isBike ? ' · bike: no pedal sensors, showing accel and lean' : ''}</p></div>
+			<div class="head"><h2>{$t('cmp.channels')}</h2><p><i class="sw a"></i>{lapLabel(lapA)} <i class="sw b"></i>{lapLabel(lapB)} · {$t('cmp.hover')}{isBike ? ' · ' + $t('cmp.bikeNote') : ''}</p></div>
 			<div class="stack">
 				{#each charts as c (c.key)}
 					<div class="row">
