@@ -1,7 +1,10 @@
 -- DATAMODEL v1.4: sessions.is_shared. Shared sessions are READABLE by every authenticated user;
 -- writes stay owner-only (the existing "for all" owner policies are the only write paths).
 alter table public.sessions add column is_shared boolean not null default false;
-update public.sessions set is_shared = true;   -- the demo data loaded so far
+-- ALLOWLIST backfill: only the four demo sessions are shared; every other row stays private (default false).
+update public.sessions set is_shared = true
+where source_file in ('lmu-imola-2026-02-16.duckdb', 'lmu-imola-2026-04-13.duckdb',
+                      'aim-streettriple-jb-0056.xrk', 'aim-streettriple-jb-0058.xrk');
 
 create function public.session_is_shared(sid uuid) returns boolean
 language sql stable security definer set search_path = '' as $$

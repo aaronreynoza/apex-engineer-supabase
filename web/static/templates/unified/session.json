@@ -1,0 +1,13 @@
+{
+  "device_kind": "lmu",
+  "source_file": "template-imola.duckdb",
+  "track": "Imola",
+  "vehicle": "Vista AF Corse 2025 #21:LM",
+  "driver": "Template Driver",
+  "started_at": "2026-04-13T02:53:23+00:00",
+  "meta": {
+    "note": "unified-format template: 2 laps of LMU Imola, 10 Hz"
+  },
+  "lap_count": 2,
+  "best_lap_number": null
+}

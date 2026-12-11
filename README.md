@@ -99,6 +99,14 @@ for this single-user demo, and the web UI always goes through RLS.
 
 Do not commit `.mcp.json`; the `claude mcp add` command above is the documented setup.
 
+## Import your own session
+
+- **Browser:** sign in, choose "Import session", and pick `session.json`, `laps.json` and `samples.csv` in the
+  unified format (template: `web/static/templates/unified/`). Imports use your own login, stay private to you, and
+  are capped at 5 sessions per user, 60 laps and 60,000 samples per session.
+- **CLI:** `parsers/normalize <file> --out out/<name>/`, then `loader/load.py out/<name>` (set `LOADER_OWNER_ID`;
+  add `LOADER_SHARED=true` to make a first load visible to every user).
+
 ## Demo script
 
 1. Sign in to the web UI with the demo user.

@@ -22,6 +22,8 @@ DEV=$(curl -s "$SUPABASE_URL/rest/v1/devices?select=id&kind=eq.lmu" "${S[@]}" | 
 PRIV=$(curl -s -X POST "$SUPABASE_URL/rest/v1/sessions" "${S[@]}" "${J[@]}" -H 'Prefer: return=representation' \
   -d "{\"owner_id\":\"$LOADER_OWNER_ID\",\"device_id\":\"$DEV\",\"source_file\":\"private-test\",\"track\":\"x\",\"vehicle\":\"x\"}" | python3 -c 'import sys,json;print(json.load(sys.stdin)[0]["id"])')
 
+# allowlist invariant: shared sessions are exactly the 4 demo files (checked with the service role)
+ok "shared set == demo allowlist" "$(curl -s "$SUPABASE_URL/rest/v1/sessions?select=source_file&is_shared=eq.true&order=source_file" "${S[@]}" | python3 -c 'import sys,json;print(",".join(r["source_file"] for r in json.load(sys.stdin)))')" "aim-streettriple-jb-0056.xrk,aim-streettriple-jb-0058.xrk,lmu-imola-2026-02-16.duckdb,lmu-imola-2026-04-13.duckdb"
 SH=$(get "sessions?select=id&is_shared=eq.true" | len); ok "sees shared sessions (4)" "$SH" 4
 ok "sees no private session" "$(get "sessions?select=id&id=eq.$PRIV" | len)" 0
 ok "sees only shared sessions overall" "$(get "sessions?select=id" | len)" 4
