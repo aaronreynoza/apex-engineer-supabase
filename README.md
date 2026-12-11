@@ -31,8 +31,8 @@ and `samples` tables (10 Hz, SI units); a channel a device does not log is null.
 1. The login page shows the public demo account; use it, or **Create account** (email confirmation is off).
 2. Everyone sees the four **shared demo sessions** (two LMU at Imola, two AIM at El Jabalí). Sessions you import
    are private to you.
-3. Open a session: **Telemetry** (track map with the racing line coloured by speed, braking points, charts) and
-   **Engineer** (per-corner time loss, ideal lap, plain-language hints from the SQL functions).
+3. Open a session: **Telemetry** (track map with the racing line coloured by speed, braking points, charts),
+   **Compare** (two laps, time delta and per-corner loss) and **Engineer** (per-corner time loss, ideal lap, plain-language hints from the SQL functions).
 4. **Import session** takes a unified-format session (`session.json`, `laps.json`, `samples.csv`). Template to
    download: `web/static/templates/unified/` (a synthetic oval). Limits: 5 sessions per user, 60 laps and 60,000
    samples per session, samples.csv up to 25 MB, sample index 0..4000 per lap.
