@@ -17,12 +17,37 @@ flowchart LR
   L --> DB[(Supabase Postgres, hosted<br/>sessions, laps, samples, zones, corners<br/>RLS: owner + is_shared)]
   DB --> F[Engineer SQL functions<br/>compare_laps, corner_report, ...]
   F --> W[SvelteKit web UI on Vercel]
-  F --> M[Supabase MCP] --> C[Claude as race engineer]
+  F --> R[race-engineer-mcp<br/>Edge Function, your JWT, RLS] --> C[Claude as race engineer]
+  F -.owner only.-> M[hosted Supabase MCP]
 ```
 
 The schema contract is [`docs/DATAMODEL.md`](docs/DATAMODEL.md). Both devices land in the same `sessions`, `laps`
 and `samples` tables (10 Hz, SI units); a channel a device does not log is null. The web call shapes are in
 [`docs/WEB_RPC.md`](docs/WEB_RPC.md).
+
+## Ask Claude: your race engineer over MCP
+
+Seven race-engineering tools over **your own** laps, served by the `race-engineer-mcp` Edge Function with your
+Supabase token (RLS applies). Sign in to the web app, open **Connect Claude**, copy the command:
+
+```bash
+claude mcp add --transport http race-engineer https://iundqfggeellpfoajcig.supabase.co/functions/v1/race-engineer-mcp \
+  --header "Authorization: Bearer <your access token>"
+```
+
+> **You:** What should I fix first in the car at Imola?
+>
+> **Claude** *(session_engineer_report)*: Your best lap is 1:48.552; stitching your best corners gives 1:47.081, so
+> 1.47 s is on the table. Half of it is T6, the Variante Alta: on lap 4 you braked 8 m later and carried 19 km/h more
+> to the apex, and it was 0.74 s quicker through there. Use lap 4's brake marker first, then T8 (0.24 s) and T5 (0.20 s).
+>
+> **You:** And on the bike, where did lap 5 go wrong?
+>
+> **Claude** *(compare_laps 6 vs 5)*: 1.84 s slower, 1.17 s of it in three corners. T1: braked 20 m early, 5 km/h
+> under at the apex, 14 km/h slower on exit. T3: 5° less lean than your best lap.
+
+(Answers built from real tool output on the hosted data.) Tools, examples, Claude Desktop setup, troubleshooting and
+security: [`docs/MCP.md`](docs/MCP.md).
 
 ## Live demo
 
@@ -103,7 +128,9 @@ cp .env.example .env     # loader/migrations/tests config; the web app has its o
 private to `LOADER_OWNER_ID`). Raw `.duckdb`/`.xrk` files cannot be uploaded from the browser, only the normalized
 format.
 
-## Claude as race engineer (Supabase MCP)
+## Project-owner alternative: hosted Supabase MCP
+
+End users connect `race-engineer-mcp` (above). The project owner can also use Supabase's own MCP server:
 
 ```bash
 claude mcp add --transport http supabase "https://mcp.supabase.com/mcp?project_ref=<project-ref>&read_only=true"
