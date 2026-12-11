@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { formatLapTime, type Lap } from '$lib/telemetry';
+	import { t, numberFormat } from '$lib/i18n';
 
 	let {
 		laps = [],
@@ -14,20 +15,20 @@
 	const bestTime = $derived(bestId ? laps.find((lap) => lap.id === bestId)?.lap_time_s ?? fastest?.lap_time_s ?? null : null);
 </script>
 
-<section class="lap-table-panel" aria-label="Session laps">
-	<header><div><span class="overline">SESSION DATA</span><h2>Lap times</h2></div><span>{valid.length} VALID / {laps.length} TOTAL</span></header>
-	{#if !laps.length}<div class="empty">No laps for this session.</div>{:else}
+<section class="lap-table-panel" aria-label={$t("laps.aria")}>
+	<header><div><span class="overline">{$t("laps.overline")}</span><h2>{$t("laps.title")}</h2></div><span>{$t("laps.count", { valid: valid.length, total: laps.length })}</span></header>
+	{#if !laps.length}<div class="empty">{$t("laps.empty")}</div>{:else}
 		<div class="table-scroll"><table>
-			<thead><tr><th>LAP</th><th>TIME</th><th>DELTA</th><th>STATUS</th><th></th></tr></thead>
+			<thead><tr><th>{$t("laps.lap")}</th><th>{$t("laps.time")}</th><th>{$t("laps.delta")}</th><th>{$t("laps.status")}</th><th></th></tr></thead>
 			<tbody>{#each [...laps].sort((a, b) => a.lap_number - b.lap_number) as lap (lap.id)}
 				{@const isBest = lap.id === bestId && lap.is_valid}
 				{@const delta = bestTime === null ? null : lap.lap_time_s - bestTime}
 				<tr class:best={isBest} class:selected={lap.id === selectedLapId}>
-					<td><span class="lap-number">{String(lap.lap_number).padStart(2, '0')}</span>{#if isBest}<span class="best-tag">BEST</span>{/if}</td>
+					<td><span class="lap-number">{String(lap.lap_number).padStart(2, '0')}</span>{#if isBest}<span class="best-tag">{$t("laps.best")}</span>{/if}</td>
 					<td class="time">{formatLapTime(lap.lap_time_s)}</td>
-					<td class:gain={delta !== null && delta <= 0.001} class:loss={delta !== null && delta > 0.001}>{!lap.is_valid || delta === null ? '—' : delta <= 0.001 ? 'BEST' : `+${delta.toFixed(3)}`}</td>
-					<td><span class:valid={lap.is_valid} class:invalid={!lap.is_valid} class="status">{lap.is_valid ? 'VALID' : 'INVALID'}</span></td>
-					<td><button type="button" onclick={() => onselect?.(lap.id)}>VIEW</button></td>
+					<td class:gain={delta !== null && delta <= 0.001} class:loss={delta !== null && delta > 0.001}>{!lap.is_valid || delta === null ? '—' : delta <= 0.001 ? $t('laps.best') : `+${$numberFormat(delta, 3)}`}</td>
+					<td><span class:valid={lap.is_valid} class:invalid={!lap.is_valid} class="status">{lap.is_valid ? $t('laps.valid') : $t('laps.invalid')}</span></td>
+					<td><button type="button" onclick={() => onselect?.(lap.id)}>{$t("laps.view")}</button></td>
 				</tr>
 			{/each}</tbody>
 		</table></div>

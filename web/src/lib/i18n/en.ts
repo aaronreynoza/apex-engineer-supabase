@@ -3,6 +3,26 @@ const en: Record<string, string> = {
 	'nav.sessions': 'Sessions',
 	'nav.workspace': 'Workspace',
 	'auth.logout': 'Log out',
-	'status.connected': 'CONNECTED'
+	'laps.aria': 'Session laps',
+	'laps.overline': 'SESSION DATA',
+	'laps.title': 'Lap times',
+	'laps.count': '{valid} VALID / {total} TOTAL',
+	'laps.empty': 'No laps for this session.',
+	'laps.lap': 'LAP',
+	'laps.time': 'TIME',
+	'laps.delta': 'DELTA',
+	'laps.status': 'STATUS',
+	'laps.best': 'BEST',
+	'laps.valid': 'VALID',
+	'laps.invalid': 'INVALID',
+	'laps.view': 'VIEW',
+	'status.connected': 'CONNECTED',
+	'replay.aria': 'Compare replay',
+	'replay.play': 'Play replay',
+	'replay.pause': 'Pause replay',
+	'replay.position': 'Replay position (lap A distance)',
+	'replay.lean': 'LEAN',
+	'replay.leanLeft': 'L',
+	'replay.leanRight': 'R'
 };
 export default en;

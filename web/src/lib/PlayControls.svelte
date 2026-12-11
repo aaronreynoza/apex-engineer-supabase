@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Sample } from '$lib/telemetry';
+	import { t } from '$lib/i18n';
 
 	let {
 		samples = [],
@@ -98,7 +99,7 @@
 		<div class="readout"><span>BRAKE</span><strong>{percent(current?.brake ?? null)}</strong></div>
 		<div class="readout"><span>GEAR</span><strong>{current?.gear === null || current?.gear === undefined ? 'N/A' : current.gear === 0 ? 'N' : current.gear}</strong></div>
 		<div class="readout g-readout"><span>G-FORCE · LAT / LONG</span><strong>{lateralG === null ? '—' : `${lateralG.toFixed(2)} / ${longitudinalG?.toFixed(2)}`}<small> g</small></strong><em>{resultantG === null ? 'total —' : `total ${resultantG.toFixed(2)} g`}</em></div>
-		{#if hasLean}<div class="readout"><span>LEAN</span><strong>{current?.lean === null || current?.lean === undefined ? '—' : `${Math.abs(current.lean).toFixed(0)}° ${current.lean > 0 ? 'L' : current.lean < 0 ? 'R' : ''}`}</strong></div>{/if}
+		{#if hasLean}<div class="readout"><span>{$t('replay.lean')}</span><strong>{current?.lean === null || current?.lean === undefined ? '—' : `${Math.abs(current.lean).toFixed(0)}° ${current.lean > 0 ? $t('replay.leanLeft') : current.lean < 0 ? $t('replay.leanRight') : ''}`}</strong></div>{/if}
 	</div>
 </section>
 
