@@ -5,7 +5,7 @@ Telemetry from two very different devices, unified into **one data model**, stor
 
 | device | vehicle | source |
 |---|---|---|
-| Le Mans Ultimate (sim) | Ferrari 296 GT3 at Imola | DuckDB export |
+| Le Mans Ultimate (sim) | GT3 car (Vista AF Corse) at Imola | DuckDB export |
 | AIM logger | Triumph Street Triple at El Jabalí | `.xrk` log |
 
 ```mermaid
