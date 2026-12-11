@@ -68,7 +68,7 @@ loader/load.py out/*/
 ```
 
 Prints one line per session (`session <uuid>, N laps, M samples`). Re-running replaces a session with the same
-source file.
+source file. With all four logs loaded: 4 sessions, 19 laps, 18,424 samples.
 
 ## 4. Run the web UI
 
@@ -78,6 +78,9 @@ npm install
 npm run dev
 ```
 
+Open http://localhost:5173 and sign in with the demo user. The web app reads `SUPABASE_URL` and
+`SUPABASE_ANON_KEY` from the repo-root `.env`; nothing else is exposed to the browser.
+
 ## 5. Connect Claude (Supabase MCP)
 
 ```bash
@@ -85,6 +88,8 @@ claude mcp add --transport http supabase "https://mcp.supabase.com/mcp?project_r
 ```
 
 Then run `/mcp` in Claude Code and sign in to Supabase. `read_only=true` keeps the engineer from changing data.
+Paste the race-engineer prompt from [`docs/ENGINEER_PROMPT.md`](docs/ENGINEER_PROMPT.md) as the first message; it
+tells Claude which tools to call and how to debrief.
 
 Notes:
 - `<project-ref>` is the subdomain of `SUPABASE_URL` (`https://<project-ref>.supabase.co`).
