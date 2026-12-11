@@ -7,9 +7,10 @@
 	import { compareHint } from '$lib/engineerHints';
 	import CompareReplay from '$lib/compare/CompareReplay.svelte';
 	import { t, tr } from '$lib/i18n';
+	import { effectiveVehicleType, type Session } from '$lib/telemetry';
 
 	type LapRef = { id: string; lap_number: number; lap_time_s: number; is_valid: boolean };
-	type SessionRef = { id: string; best_lap_id?: string | null; device?: { vehicle_type: string } | null; laps?: LapRef[] };
+	type SessionRef = Pick<Session, 'id' | 'best_lap_id' | 'vehicle_type' | 'effective_vehicle_type' | 'device'> & { laps?: LapRef[] };
 	type Pt = { i: number; t: number; dist: number; x: number | null; y: number | null; speed: number; throttle: number | null;
 		brake: number | null; acc_long: number; lean: number | null };
 	type CornerRow = { corner_index: number; corner_name: string; time_lost_s: number | null; brake_point_diff_m: number | null;
@@ -29,7 +30,7 @@
 
 	const validLaps = $derived((session?.laps ?? []).filter((l) => l.is_valid).sort((a, b) => a.lap_number - b.lap_number));
 	const allLaps = $derived([...(session?.laps ?? [])].sort((a, b) => a.lap_number - b.lap_number));
-	const isBike = $derived(session?.device?.vehicle_type === 'motorcycle');
+	const isBike = $derived(effectiveVehicleType(session) === 'motorcycle');
 
 	let lapA = $state('');
 	let lapB = $state('');

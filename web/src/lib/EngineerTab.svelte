@@ -27,7 +27,7 @@
 	};
 	type ReportLap = { lap_number: number; lap_time_s: number; is_valid: boolean; is_clean: boolean | null; delta_to_best_s: number | null };
 	type Report = {
-		session: { track: string; vehicle: string; vehicle_type: 'car' | 'motorcycle'; device: string };
+		session: { track: string; vehicle: string; vehicle_type: 'car' | 'motorcycle' | 'kart'; device: string };
 		best_lap: { lap_number: number; lap_time_s: number } | null;
 		ideal_lap: { ideal_lap_time_s: number; gain_s: number; method: string } | null;
 		consistency: { valid_laps: number; clean_laps: number; lap_time_stddev_s: number | null };

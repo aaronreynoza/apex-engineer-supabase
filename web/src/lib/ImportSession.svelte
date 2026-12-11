@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t, tr } from '$lib/i18n';
 	// Import a unified-format session (session.json + laps.json + samples.csv) with the user's own JWT.
 	// Mount: <ImportSession {supabase} onDone={() => reloadSessions()} />
 	import type { SupabaseClient } from '@supabase/supabase-js';
@@ -142,14 +143,14 @@
 	}
 
 	async function run() {
-		errors = []; progress = 0; busy = true; status = 'Validating…';
+		errors = []; progress = 0; busy = true; status = tr('imp.validating');
 		let sessionId: string | null = null;
 		try {
 			const v = await validate();
 			if (v.errs.length) { errors = v.errs; return; }
 			const { session, laps, samples } = v as any;
 
-			status = 'Creating session…';
+			status = tr('imp.creating');
 			const { data: dev, error: de } = await supabase.from('devices').select('id').eq('kind', session.device_kind).single();
 			if (de) throw de;
 			// whitelist columns: never send owner_id / is_shared / best_lap_id from the file
@@ -168,7 +169,7 @@
 			if (le) throw le;
 			const lapId = new Map<number, string>(lr.map((l: any) => [l.lap_number, l.id]));
 
-			status = 'Uploading samples…';
+			status = tr('imp.uploading');
 			for (let k = 0; k < samples.length; k += BATCH) {
 				const batch = samples.slice(k, k + BATCH).map((o: any) => {
 					const { lap_number, ...rest } = o;
@@ -179,11 +180,11 @@
 				progress = Math.min(100, Math.round(((k + batch.length) / samples.length) * 95));
 			}
 
-			status = 'Analysing…';
+			status = tr('imp.analysing');
 			const { data: fin, error: fe } = await supabase.rpc('finalize_import', { p_session_id: sessionId });
 			if (fe) throw fe;
 			if (!fin?.ok) { sessionId = null; errors = [fin?.error ?? 'Import rejected']; return; }
-			progress = 100; status = 'Done'; sessionId = null;
+			progress = 100; status = tr('imp.done'); sessionId = null;
 			onDone(fin.session_id);
 		} catch (e: any) {
 			errors = [e?.message ?? String(e)];
@@ -195,18 +196,18 @@
 </script>
 
 <div class="import">
-	<h3>Import session</h3>
+	<h3>{$t('imp.title')}</h3>
 	<p>
-		Unified format (see <a href="/templates/unified/session.json" download>session.json</a>,
+		{$t('imp.unified')} <a href="/templates/unified/session.json" download>session.json</a>,
 		<a href="/templates/unified/laps.json" download>laps.json</a>,
-		<a href="/templates/unified/samples.csv" download>samples.csv</a> — download the template).
-		Max {MAX_LAPS} laps / {MAX_SAMPLES.toLocaleString()} samples; 5 sessions per user. Imports are private to you.
+		<a href="/templates/unified/samples.csv" download>samples.csv</a> — {$t('imp.template')}
+		{$t('imp.limits', { laps: MAX_LAPS, samples: MAX_SAMPLES.toLocaleString() })}
 	</p>
 	<label>session.json <input type="file" accept=".json" onchange={(e) => pick('session', e)} disabled={busy} /></label>
 	<label>laps.json <input type="file" accept=".json" onchange={(e) => pick('laps', e)} disabled={busy} /></label>
 	<label>samples.csv <input type="file" accept=".csv" onchange={(e) => pick('samples', e)} disabled={busy} /></label>
 	<button onclick={run} disabled={busy || !files.session || !files.laps || !files.samples}>
-		{busy ? status : 'Import session'}
+		{busy ? status : $t('imp.title')}
 	</button>
 	{#if busy || progress}<progress max="100" value={progress}></progress>{/if}
 	{#if errors.length}

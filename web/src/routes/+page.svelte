@@ -13,7 +13,7 @@
 	import LangToggle from '$lib/LangToggle.svelte';
 	import LoginHero from '$lib/LoginHero.svelte';
 	import { initLang, t, tr, lang, numberFormat } from '$lib/i18n';
-	import { formatLapTime, type BrakingZone, type Lap, type Sample, type Session } from '$lib/telemetry';
+	import { effectiveVehicleType, formatLapTime, type BrakingZone, type Lap, type Sample, type Session } from '$lib/telemetry';
 
 	let supabase: SupabaseClient | null = null;
 	let configured = Boolean(env.PUBLIC_SUPABASE_URL && env.PUBLIC_SUPABASE_ANON_KEY);
@@ -158,14 +158,17 @@
 		const generation = ++loadGeneration;
 		telemetryLoading = true;
 		const { data, error } = await supabase.from('sessions')
-			.select('id, track, vehicle, driver, started_at, lap_count, best_lap_id, devices(kind,name,vehicle_type), laps!laps_session_id_fkey(id,session_id,lap_number,lap_time_s,is_valid)')
+			.select('id, track, vehicle, vehicle_type, driver, started_at, lap_count, best_lap_id, devices(kind,name,vehicle_type), laps!laps_session_id_fkey(id,session_id,lap_number,lap_time_s,is_valid)')
 			.order('started_at', { ascending: false })
 			.order('lap_number', { ascending: true, referencedTable: 'laps' });
 		// A newer load or an account switch happened while this request was in flight: drop the stale result.
 		if (generation !== loadGeneration) return;
 		if (error || !data) { loadError = tr('load.sessions', { msg: error?.message ?? tr('load.noData') }); telemetryLoading = false; return; }
 		loadError = '';
-		sessions = data.map((row: any) => ({ ...row, device: Array.isArray(row.devices) ? row.devices[0] : row.devices, laps: (row.laps ?? []).map((lap: Lap) => ({ ...lap, samples: [], braking_zones: [] })) }));
+		sessions = data.map((row: any) => {
+			const session = { ...row, device: Array.isArray(row.devices) ? row.devices[0] : row.devices, laps: (row.laps ?? []).map((lap: Lap) => ({ ...lap, samples: [], braking_zones: [] })) } as Session;
+			return { ...session, effective_vehicle_type: effectiveVehicleType(session) };
+		});
 		if (view === 'detail' && !sessions.some((entry) => entry.id === selectedSession.id)) view = 'sessions';
 		telemetryLoading = false;
 	}
@@ -386,7 +389,7 @@
 						<div class="stat-card"><div class="stat-label">{$t('eng.bestLap')} <span>↗</span></div><div class="stat-value">{bestLap ? formatLapTime(bestLap.lap_time_s) : '—'}</div><div class="stat-foot"><span class="positive">●</span> {$t('eng.lapN', { n: bestLap?.lap_number ?? '—' })} <span class="muted">· {$t('stat.pb')}</span></div></div>
 						<div class="stat-card"><div class="stat-label">{$t('stat.sessionLaps')} <span>◷</span></div><div class="stat-value">{selectedSession.lap_count}</div><div class="stat-foot">{laps.filter((lap) => lap.is_valid).length || '—'} {$t('stat.validLaps')} <span class="muted">· {laps.length ? $t('stat.loaded', { n: laps.length }) : $t('stat.awaiting')}</span></div></div>
 						<div class="stat-card"><div class="stat-label">{$t('stat.top')} <span>⌁</span></div><div class="stat-value">{samples.length ? Math.max(...samples.map((p) => p.speed)).toFixed(0) : '—'}<em> m/s</em></div><div class="stat-foot">{samples.length ? `${(Math.max(...samples.map((p) => p.speed)) * 3.6).toFixed(0)} km/h` : $t('stat.noGps')}</div></div>
-						<div class="stat-card"><div class="stat-label">{$t('stat.device')} <span>⌗</span></div><div class="device-value">{selectedSession.device?.kind === 'aim_xrk' ? 'AIM XRK' : selectedSession.device?.kind?.toUpperCase() ?? $t('stat.telemetry')}</div><div class="stat-foot">{selectedSession.device?.vehicle_type === 'motorcycle' ? $t('stat.moto') : $t('stat.car')}</div></div>
+						<div class="stat-card"><div class="stat-label">{$t('stat.device')} <span>⌗</span></div><div class="device-value">{selectedSession.device?.kind === 'aim_xrk' ? 'AIM XRK' : selectedSession.device?.kind?.toUpperCase() ?? $t('stat.telemetry')}</div><div class="stat-foot">{$t(selectedSession.effective_vehicle_type === 'motorcycle' ? 'stat.moto' : selectedSession.effective_vehicle_type === 'kart' ? 'stat.kart' : 'stat.car')}</div></div>
 					</div>
 					<div class="detail-toolbar"><div><span class="toolbar-title">{$t('lap.analysis')}</span><span class="lap-count">{$t('lap.available', { n: laps.length })}</span></div><div class="lap-controls"><label for="lap-select">{$t('laps.lap')}</label><select id="lap-select" value={selectedLapId} on:change={(event) => chooseLap(event.currentTarget.value)}>{#each laps as lap}<option value={lap.id}>{$t('eng.lapN', { n: lap.lap_number })} · {formatLapTime(lap.lap_time_s)}{lap.is_valid ? '' : ' · ' + $t('cmp.invalid')}</option>{/each}</select><button class:compare-on={showCompare} class="compare-toggle" on:click={() => showCompare = !showCompare}><span class="toggle-dot"></span> {$t('tab.compare')}</button>{#if showCompare && laps.length > 1}<select aria-label={$t("lap.compareWith")} value={compareLapId} on:change={(event) => chooseCompareLap(event.currentTarget.value)}>{#each laps.filter((lap) => lap.id !== selectedLapId) as lap}<option value={lap.id}>{$t('eng.lapN', { n: lap.lap_number })}</option>{/each}</select>{/if}</div></div>
 					<div class="analysis-grid">
