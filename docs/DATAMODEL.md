@@ -91,3 +91,4 @@ signed-in user (RLS applies).
 
 ## Changelog
 - v1.1: throttle/brake/gear nullable (AIM log lacks them); lean derived for AIM; braking-zone fallback on acc_long. UI must tolerate nulls.
+- v1.2 (note): source channel mapping gotchas. LMU 'G Force Lat/Long' channels are swapped; AIM IMU is rotated, so use GPS_InlineAcc / GPS_LateralAcc for acc_long / acc_lat. Normalised output must follow the contract signs. dev-engineer sent the exact mapping to dev-telemetry.
