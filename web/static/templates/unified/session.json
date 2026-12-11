@@ -1,13 +1,13 @@
 {
   "device_kind": "lmu",
-  "source_file": "template-imola.duckdb",
-  "track": "Imola",
-  "vehicle": "Vista AF Corse 2025 #21:LM",
-  "driver": "Template Driver",
-  "started_at": "2026-04-13T02:53:23+00:00",
-  "meta": {
-    "note": "unified-format template: 2 laps of LMU Imola, 10 Hz"
-  },
+  "source_file": "synthetic-demo.template",
+  "track": "Synthetic Demo Track",
+  "vehicle": "Synthetic",
+  "driver": "Template",
+  "started_at": "2026-01-01T12:00:00+00:00",
   "lap_count": 2,
-  "best_lap_number": null
+  "best_lap_number": null,
+  "meta": {
+    "note": "Synthetic template: parametric oval, no real telemetry"
+  }
 }

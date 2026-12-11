@@ -8,6 +8,8 @@
 	const MAX_LAPS = 60;
 	const MAX_SAMPLES = 60000;
 	const BATCH = 2000;
+	const MAX_CSV_BYTES = 25 * 1024 * 1024;
+	const MAX_JSON_BYTES = 1024 * 1024;
 	const COLS = ['lap_number','i','t','dist','x','y','lat','lon','speed','throttle','brake','gear','rpm',
 		'acc_lat','acc_long','steering','lean'] as const;
 	const REQUIRED = ['lap_number','i','t','dist','speed','acc_lat','acc_long'];
@@ -28,26 +30,33 @@
 		files[kind] = (e.target as HTMLInputElement).files?.[0] ?? null;
 	}
 
-	function parseCsv(text: string): string[][] {
-		const rows: string[][] = [];
-		for (const line of text.split(/\r?\n/)) {
-			if (!line) continue;
-			const out: string[] = [];
-			let cur = '', q = false;
-			for (let k = 0; k < line.length; k++) {
-				const c = line[k];
-				if (q) {
-					if (c === '"' && line[k + 1] === '"') { cur += '"'; k++; }
-					else if (c === '"') q = false;
-					else cur += c;
-				} else if (c === '"') q = true;
-				else if (c === ',') { out.push(cur); cur = ''; }
+	function parseLine(line: string): string[] {
+		const out: string[] = [];
+		let cur = '', q = false;
+		for (let k = 0; k < line.length; k++) {
+			const c = line[k];
+			if (q) {
+				if (c === '"' && line[k + 1] === '"') { cur += '"'; k++; }
+				else if (c === '"') q = false;
 				else cur += c;
-			}
-			out.push(cur);
-			rows.push(out);
+			} else if (c === '"') q = true;
+			else if (c === ',') { out.push(cur); cur = ''; }
+			else cur += c;
 		}
-		return rows;
+		out.push(cur);
+		return out;
+	}
+
+	// Yields lines one at a time without splitting the whole file into an array.
+	function* lines(text: string) {
+		let pos = 0;
+		while (pos < text.length) {
+			let nl = text.indexOf('\n', pos);
+			if (nl === -1) nl = text.length;
+			const line = text.slice(pos, text[nl - 1] === '\r' ? nl - 1 : nl);
+			pos = nl + 1;
+			if (line) yield line;
+		}
 	}
 
 	const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -56,6 +65,10 @@
 		const errs: string[] = [];
 		const add = (m: string) => { if (errs.length < 15) errs.push(m); };
 		if (!files.session || !files.laps || !files.samples) { return { errs: ['Choose all three files.'] }; }
+		if (files.session.size > MAX_JSON_BYTES || files.laps.size > MAX_JSON_BYTES)
+			return { errs: ['session.json / laps.json must each be under 1 MB.'] };
+		if (files.samples.size > MAX_CSV_BYTES)
+			return { errs: [`samples.csv is too large (${(files.samples.size / 1048576).toFixed(1)} MB, max 25 MB).`] };
 		let session: any, laps: any[];
 		try { session = JSON.parse(await files.session.text()); } catch { return { errs: ['session.json is not valid JSON.'] }; }
 		try { laps = JSON.parse(await files.laps.text()); } catch { return { errs: ['laps.json is not valid JSON.'] }; }
@@ -75,41 +88,53 @@
 			if (typeof l.is_valid !== 'boolean') add(`laps.json: lap ${l.lap_number} is_valid must be true/false`);
 		}
 
-		const rows = parseCsv(await files.samples.text());
-		if (rows.length < 2) return { errs: [...errs, 'samples.csv has no data rows'] };
-		const header = rows[0].map((h) => h.trim());
-		const missing = REQUIRED.filter((c) => !header.includes(c));
-		if (missing.length) return { errs: [...errs, `samples.csv missing columns: ${missing.join(', ')}`] };
-		const unknown = header.filter((h) => !(COLS as readonly string[]).includes(h));
-		if (unknown.length) add(`samples.csv unknown columns: ${unknown.join(', ')}`);
-		if (rows.length - 1 > MAX_SAMPLES) add(`samples.csv: at most ${MAX_SAMPLES} rows (got ${rows.length - 1})`);
+		const it = lines(await files.samples.text());
+		const first = it.next();
+		if (first.done) return { errs: [...errs, 'samples.csv is empty'] };
+		const header = parseLine(first.value).map((h) => h.trim());
+		const empty = header.some((h) => h === '');
+		const dups = header.filter((h, k) => h !== '' && header.indexOf(h) !== k);
+		const missing = (COLS as readonly string[]).filter((c) => !header.includes(c));
+		const unknown = header.filter((h) => h !== '' && !(COLS as readonly string[]).includes(h));
+		if (empty || dups.length || missing.length || unknown.length) {
+			const parts: string[] = [];
+			if (empty) parts.push('empty column name');
+			if (dups.length) parts.push(`duplicate columns: ${[...new Set(dups)].join(', ')}`);
+			if (missing.length) parts.push(`missing columns: ${missing.join(', ')}`);
+			if (unknown.length) parts.push(`unknown columns: ${unknown.join(', ')}`);
+			return { errs: [...errs, `samples.csv header must be exactly: ${COLS.join(',')} (${parts.join('; ')})`] };
+		}
 
 		const idx = Object.fromEntries(header.map((h, k) => [h, k]));
 		const samples: Record<string, number | null>[] = [];
 		const seen = new Set<string>();
-		for (let r = 1; r < rows.length && errs.length < 15; r++) {
-			const row = rows[r];
-			if (row.length !== header.length) { add(`samples.csv line ${r + 1}: expected ${header.length} columns`); continue; }
+		let r = 1;
+		for (const line of it) {
+			r++;
+			if (samples.length >= MAX_SAMPLES) { add(`samples.csv: more than ${MAX_SAMPLES.toLocaleString()} rows (limit). Split the session or trim the file.`); break; }
+			if (errs.length >= 15) break;
+			const row = parseLine(line);
+			if (row.length !== header.length) { add(`samples.csv line ${r}: expected ${header.length} columns`); continue; }
 			const o: Record<string, number | null> = {};
 			for (const c of COLS) {
-				if (!(c in idx)) { o[c] = null; continue; }
 				const raw = row[idx[c]].trim();
 				if (raw === '') {
-					if (REQUIRED.includes(c)) add(`samples.csv line ${r + 1}: "${c}" must not be empty`);
+					if (REQUIRED.includes(c)) add(`samples.csv line ${r}: "${c}" must not be empty`);
 					o[c] = null; continue;
 				}
 				const v = Number(raw);
-				if (!Number.isFinite(v)) { add(`samples.csv line ${r + 1}: "${c}" is not a number ("${raw}")`); continue; }
+				if (!Number.isFinite(v)) { add(`samples.csv line ${r}: "${c}" is not a number ("${raw}")`); continue; }
 				const rg = RANGE[c];
-				if (rg && (v < rg[0] || v > rg[1])) add(`samples.csv line ${r + 1}: "${c}"=${v} outside ${rg[0]}..${rg[1]}`);
+				if (rg && (v < rg[0] || v > rg[1])) add(`samples.csv line ${r}: "${c}"=${v} outside ${rg[0]}..${rg[1]}`);
 				o[c] = v;
 			}
-			if (!lapNums.has(o.lap_number as number)) add(`samples.csv line ${r + 1}: lap_number ${o.lap_number} is not in laps.json`);
+			if (!lapNums.has(o.lap_number as number)) add(`samples.csv line ${r}: lap_number ${o.lap_number} is not in laps.json`);
 			const key = `${o.lap_number}:${o.i}`;
-			if (seen.has(key)) add(`samples.csv line ${r + 1}: duplicate (lap_number, i) = ${key}`);
+			if (seen.has(key)) add(`samples.csv line ${r}: duplicate (lap_number, i) = ${key}`);
 			seen.add(key);
 			samples.push(o);
 		}
+		if (samples.length === 0 && errs.length === 0) add('samples.csv has no data rows');
 		const withSamples = new Set(samples.map((s) => s.lap_number));
 		for (const n of lapNums) if (!withSamples.has(n) && errs.length < 15) add(`lap ${n} has no samples`);
 		return { errs, session, laps, samples };

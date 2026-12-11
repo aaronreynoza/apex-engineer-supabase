@@ -1,13 +1,13 @@
 [
   {
     "lap_number": 1,
-    "lap_time_s": 108.774,
+    "lap_time_s": 33.0,
     "is_valid": true,
     "sector_times_s": null
   },
   {
     "lap_number": 2,
-    "lap_time_s": 109.192,
+    "lap_time_s": 34.1,
     "is_valid": true,
     "sector_times_s": null
   }
