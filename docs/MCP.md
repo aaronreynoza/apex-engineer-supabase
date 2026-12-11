@@ -33,7 +33,10 @@ flowchart LR
 
 Full contract (schemas, SQL mapping, descriptions): [`supabase/functions/race-engineer-mcp/tools.md`](../supabase/functions/race-engineer-mcp/tools.md).
 Conventions: km/h for people; all comparisons are **lap B minus lap A** (positive = B slower/later); lap 1 is the
-out lap; the AIM bike has no throttle/brake sensors (braking from deceleration, lean from lateral g).
+out lap. Vehicle type is per session (`car`, `motorcycle`, `kart`; an AIM logger can sit on any of them): lean is
+reported only for motorcycles, and AIM logs without pedal channels infer braking from deceleration. Claude answers in
+your language, **Spanish by default** (tool output is English; the server instructions tell Claude to translate it and
+keep km/h, m, s and T1..Tn). In Spanish: *"¿Qué debo corregir primero?"*, *"¿Dónde perdí tiempo en la vuelta 5?"*
 
 ## Real examples (hosted data, demo user)
 
