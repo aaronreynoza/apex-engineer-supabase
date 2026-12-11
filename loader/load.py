@@ -30,14 +30,17 @@ def load_one(conn, owner, d: Path):
     s = json.loads((d / "session.json").read_text())
     laps = json.loads((d / "laps.json").read_text())
     with conn.transaction(), conn.cursor() as cur:
-        cur.execute("delete from public.sessions where owner_id=%s and source_file=%s",
+        # Replacing a session keeps its sharing flag; first load uses LOADER_SHARED (default: private).
+        cur.execute("delete from public.sessions where owner_id=%s and source_file=%s returning is_shared",
                     (owner, s["source_file"]))
+        prev = cur.fetchone()
+        shared = prev[0] if prev else os.environ.get("LOADER_SHARED", "").lower() in ("1", "true", "yes")
         cur.execute("select id from public.devices where kind=%s", (s["device_kind"],))
         device_id = cur.fetchone()[0]
         cur.execute("""insert into public.sessions(owner_id,device_id,source_file,track,vehicle,driver,
-                       started_at,lap_count,meta) values (%s,%s,%s,%s,%s,%s,%s,%s,%s) returning id""",
+                       started_at,lap_count,meta,is_shared) values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) returning id""",
                     (owner, device_id, s["source_file"], s["track"], s["vehicle"], s.get("driver"),
-                     s.get("started_at"), s["lap_count"], json.dumps(s.get("meta") or {})))
+                     s.get("started_at"), s["lap_count"], json.dumps(s.get("meta") or {}), shared))
         sid = cur.fetchone()[0]
         lap_ids = {}
         for l in laps:
