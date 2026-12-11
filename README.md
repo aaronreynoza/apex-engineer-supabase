@@ -56,7 +56,7 @@ security: [`docs/MCP.md`](docs/MCP.md).
 **https://apex-engineer-zeta.vercel.app**
 
 1. The login page shows the public demo account; use it, or **Create account** (email confirmation is off).
-2. Everyone sees the four **shared demo sessions** (two LMU at Imola, two AIM at El Jabalí). Sessions you import
+2. Everyone sees the six **shared demo sessions** (two LMU at Imola, two AIM at El Jabalí, and the two official AiM sample logs: a kart at Adria and an Audi TT Cup car at the Red Bull Ring). Sessions you import
    are private to you.
 3. Open a session: **Telemetry** (track map with the racing line coloured by speed, braking points, charts),
    **Compare** (two laps, time delta and per-corner loss) and **Engineer** (per-corner time loss, ideal lap, plain-language hints from the SQL functions).
@@ -97,12 +97,12 @@ cp .env.example .env     # loader/migrations/tests config; the web app has its o
    can modify it.
 
    ```bash
-   LOADER_SHARED=true loader/load.py out/lmu-imola-* out/aim-streettriple-*   # shared = readable by every signed-in user
+   LOADER_SHARED=true loader/load.py out/lmu-imola-* out/aim-*   # shared = readable by every signed-in user
    ```
 
    Prints one line per session with laps, samples, braking zones and corners. Re-running replaces a session and
-   keeps its sharing flag. For the four demo logs expect 4 sessions, 19 laps, 18,424 samples (any other logs in `datalogs/` are normalized
-   too, but only load what you want to show).
+   keeps its sharing flag. With all six logs expect 6 sessions (the first four: 19 laps, 18,424 samples; plus the two official samples: 14 laps,
+   8,515 samples). `parsers/normalize-all` also picks up `.xrz` logs; only load what you want to show.
 
 4. **Web UI**
 
