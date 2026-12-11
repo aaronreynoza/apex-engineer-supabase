@@ -14,7 +14,7 @@ await sb.auth.signInWithPassword({ email, password });   // or signUp (email con
 | `sb.rpc('get_lap_summary', { p_session_id, p_lap_number? })` | `{ laps: [{lap_number, lap_time_s, is_valid, max_speed_kmh, min_speed_kmh, avg_speed_kmh, max_brake_g, max_lateral_g, max_lean_deg, full_throttle_pct, braking_zones, delta_to_best_s}], notes: [...], ... }` |
 | `sb.rpc('compare_laps', { p_session_id, p_lap_a: 3, p_lap_b: 6 })` (laps by number) | `{ lap_a:{lap_id,lap_number,lap_time_s}, lap_b:{...}, corners:[{corner_index, corner_name, time_lost_s, brake_point_diff_m, drive_point_diff_m, min_speed_diff_kmh, exit_speed_diff_kmh, lean_diff_deg}] }` |
 | `sb.rpc('compare_laps', { p_lap_a: uuid, p_lap_b: uuid })` (laps by id) | same shape |
-| `sb.rpc('lap_delta', { p_lap_a: uuid, p_lap_b: uuid, p_step_m: 50 })` | `[{dist_m, delta_s}]` (positive = lap A slower so far; use a large `p_step_m` for a sample) |
+| `sb.rpc('lap_delta', { p_lap_a: uuid, p_lap_b: uuid, p_step_m: 50 })` | `[{dist_m, delta_s}]` (delta_s = time(lap B) - time(lap A) at that distance: POSITIVE = lap B is BEHIND lap A, negative = B ahead; same convention as `compare_laps`: all diffs are B minus A, `time_lost_s > 0` means B slower in that corner; use a large `p_step_m` for a sample) |
 | `sb.rpc('corner_report', { p_session_id, p_corner_index? })` | `{ corners: [{corner, hint, best_lap:{...}, other_laps:[...]}] }` |
 | `sb.rpc('find_braking_zones', { p_session_id? , p_lap_id? })` | jsonb |
 | `sb.rpc('session_engineer_report', { p_session_id })` | `{ laps:[{lap_number, lap_time_s, is_valid, is_clean, delta_to_best_s}], ... }` |
