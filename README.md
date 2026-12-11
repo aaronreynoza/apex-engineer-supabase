@@ -31,7 +31,7 @@ gear or rpm channel).
 ## Setup
 
 ```bash
-cp .env.example .env      # fill in SUPABASE_URL, SUPABASE_ANON_KEY, DATABASE_URL, LOADER_OWNER_ID
+cp .env.example .env      # fill in every value; names and where to find them are in the file
 ```
 
 `LOADER_OWNER_ID` is the `auth.users.id` of the demo user. `SUPABASE_SERVICE_ROLE_KEY` and `DATABASE_URL` stay on
@@ -78,26 +78,26 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173 and sign in with the demo user. The web app reads `SUPABASE_URL` and
-`SUPABASE_ANON_KEY` from the repo-root `.env`; nothing else is exposed to the browser.
+Open http://localhost:5173 and sign in with the demo user. The web app reads `PUBLIC_SUPABASE_URL` and
+`PUBLIC_SUPABASE_ANON_KEY` from the repo-root `.env`; nothing else is exposed to the browser.
 
 ## 5. Connect Claude (Supabase MCP)
 
 ```bash
-claude mcp add --transport http supabase "https://mcp.supabase.com/mcp?project_ref=<project-ref>&read_only=true"
+claude mcp add --transport http supabase "https://mcp.supabase.com/mcp?project_ref=iundqfggeellpfoajcig&read_only=true"
 ```
 
-Then run `/mcp` in Claude Code and sign in to Supabase. `read_only=true` keeps the engineer from changing data.
-Paste the race-engineer prompt from [`docs/ENGINEER_PROMPT.md`](docs/ENGINEER_PROMPT.md) as the first message; it
-tells Claude which tools to call and how to debrief.
+Run `/mcp` in Claude Code and sign in to Supabase (in Claude Desktop or claude.ai, add the same URL as a custom
+connector). Then paste the prompt block from [`docs/ENGINEER_PROMPT.md`](docs/ENGINEER_PROMPT.md) (section 2) as
+project instructions or as your first message, and ask e.g. *"What should I fix first in the car at Imola?"*.
+Five ready demo questions with the real answers are in [`docs/DEMO_QUESTIONS.md`](docs/DEMO_QUESTIONS.md).
 
-Notes:
-- `<project-ref>` is the subdomain of `SUPABASE_URL` (`https://<project-ref>.supabase.co`).
-- The hosted MCP runs SQL as Supabase's read-only database role, not as the signed-in web user, so it sees all
-  loaded sessions. That is fine for this single-user demo. The race-engineer tools are SQL functions
-  (`list_sessions`, `get_lap_summary`, `compare_laps`, `find_braking_zones`, `corner_report`) that Claude calls
-  through `execute_sql`; the web UI always goes through RLS.
-- Do not commit `.mcp.json`; the `claude mcp add` command above is the documented setup.
+`read_only=true` runs SQL as Supabase's `supabase_read_only_user` in a read-only transaction: Claude can call the
+race-engineer functions (`list_sessions`, `get_lap_summary`, `corner_report`, `compare_laps`,
+`find_braking_zones`) but cannot change data. That role bypasses RLS, so it sees every loaded session; that's fine
+for this single-user demo, and the web UI always goes through RLS.
+
+Do not commit `.mcp.json`; the `claude mcp add` command above is the documented setup.
 
 ## Demo script
 
