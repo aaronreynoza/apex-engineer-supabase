@@ -3,6 +3,7 @@
 	import { env } from '$env/dynamic/public';
 	import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 	import CompareTab from '$lib/CompareTab.svelte';
+	import ConnectClaude from '$lib/ConnectClaude.svelte';
 	import EngineerTab from '$lib/EngineerTab.svelte';
 	import ImportSession from '$lib/ImportSession.svelte';
 	import MapLayer from '$lib/MapLayer.svelte';
@@ -41,7 +42,7 @@
 	let showCompare = true;
 	let comparisonMode: 'speed' | 'delta' = 'speed';
 	let deltaPoints: { dist_m: number; delta_s: number }[] = [];
-	let view: 'sessions' | 'detail' = 'sessions';
+	let view: 'sessions' | 'detail' | 'connect' = 'sessions';
 	let menuOpen = false;
 
 	$: laps = selectedSession?.laps ?? [];
@@ -85,7 +86,7 @@
 			});
 			supabase.auth.onAuthStateChange((_event, session) => {
 				userEmail = session?.user.email ?? '';
-				if (session) void loadSessions();
+				if (session && _event === 'SIGNED_IN' && !sessions.length) void loadSessions();
 			});
 		}
 	});
@@ -147,7 +148,7 @@
 		if (error || !data) { loadError = `Could not load sessions from Supabase: ${error?.message ?? 'no data returned'}`; telemetryLoading = false; return; }
 		loadError = '';
 		sessions = data.map((row: any) => ({ ...row, device: Array.isArray(row.devices) ? row.devices[0] : row.devices, laps: (row.laps ?? []).map((lap: Lap) => ({ ...lap, samples: [], braking_zones: [] })) }));
-		view = 'sessions';
+		if (view === 'detail' && !sessions.some((entry) => entry.id === selectedSession.id)) view = 'sessions';
 		telemetryLoading = false;
 	}
 
@@ -267,8 +268,20 @@
 </script>
 
 <svelte:head>
-	<title>{view === 'detail' ? `${selectedSession.track} · Apex Engineer` : 'Sessions · Apex Engineer'}</title>
-	<meta name="description" content="Telemetry review for every lap." />
+	<title>{view === 'detail' ? `${selectedSession.track} · Apex Engineer` : $lang === 'es' ? 'Apex Engineer · Ingeniero de carreras con IA en Supabase' : 'Apex Engineer · AI race engineer on Supabase'}</title>
+	<meta name="description" content={$lang === 'es' ? 'Telemetría de carreras LMU + AIM unificada en Supabase, con Claude como tu ingeniero de pista vía MCP.' : 'Unified LMU + AIM racing telemetry on Supabase, with Claude as your race engineer via MCP.'} />
+	<meta property="og:title" content={view === 'detail' ? `${selectedSession.track} · Apex Engineer` : $lang === 'es' ? 'Apex Engineer · Ingeniero de carreras con IA en Supabase' : 'Apex Engineer · AI race engineer on Supabase'} />
+	<meta property="og:description" content={$lang === 'es' ? 'Telemetría de carreras LMU + AIM unificada en Supabase, con Claude como tu ingeniero de pista vía MCP.' : 'Unified LMU + AIM racing telemetry on Supabase, with Claude as your race engineer via MCP.'} />
+	<meta property="og:locale" content={$lang === 'es' ? 'es_SV' : 'en_US'} />
+	<meta property="og:locale:alternate" content={$lang === 'es' ? 'en_US' : 'es_SV'} />
+	<meta property="og:site_name" content="Apex Engineer" />
+	<meta property="og:type" content="website" />
+	<meta property="og:url" content="https://apex-engineer-zeta.vercel.app" />
+	<meta property="og:image" content="https://apex-engineer-zeta.vercel.app/og-apex-engineer.png" />
+	<meta name="twitter:card" content="summary_large_image" />
+	<meta name="twitter:title" content={view === 'detail' ? `${selectedSession.track} · Apex Engineer` : $lang === 'es' ? 'Apex Engineer · Ingeniero de carreras con IA en Supabase' : 'Apex Engineer · AI race engineer on Supabase'} />
+	<meta name="twitter:description" content={$lang === 'es' ? 'Telemetría de carreras LMU + AIM unificada en Supabase, con Claude como tu ingeniero de pista vía MCP.' : 'Unified LMU + AIM racing telemetry on Supabase, with Claude as your race engineer via MCP.'} />
+	<meta name="twitter:image" content="https://apex-engineer-zeta.vercel.app/og-apex-engineer.png" />
 </svelte:head>
 
 {#if !configured}
@@ -313,6 +326,7 @@
 			<a class="brand" href="/" aria-label="Apex Engineer home"><span class="brand-mark small">A</span><span>apex<span class="brand-muted">engineer</span></span></a>
 			<div class="workspace-label">WORKSPACE</div>
 			<button class:active={view === 'sessions'} class="nav-item" on:click={() => view = 'sessions'}><span class="nav-icon">▤</span> Sessions <span class="nav-count">{sessions.length}</span></button>
+			<button class:active={view === 'connect'} class="nav-item" on:click={() => view = 'connect'}><span class="nav-icon">✦</span> {$lang === 'es' ? 'Conectar Claude' : 'Connect Claude'}</button>
 			<div class="side-spacer"></div>
 			<div class="device-card"><span class="online-dot"></span><div><strong>Supabase connected</strong><small>Live session data</small></div></div>
 			<div class="profile"><div class="avatar">{userEmail.slice(0, 1).toUpperCase()}</div><div class="profile-copy"><strong>{userEmail}</strong><small>Signed in</small></div>{#if userEmail}<button class="icon-button" title="Sign out" on:click={signOut}>↗</button>{/if}</div>
@@ -323,6 +337,8 @@
 			{#if loadError}<div class="load-error" role="alert">{loadError}</div>{/if}
 			{#if telemetryLoading}
 				<div class="data-loading"><span class="loading-pulse"></span>Loading session telemetry…</div>
+			{:else if view === 'connect'}
+				<ConnectClaude {supabase} session={selectedSession.id ? selectedSession : undefined} />
 			{:else if view === 'sessions'}
 					<section class="page-heading"><div><div class="eyebrow">YOUR GARAGE</div><h1>Sessions</h1><p>Every session. Every lap. One place to find your edge.</p></div><div class="heading-actions"><button class="primary import-button" on:click={() => showImport = !showImport}>{showImport ? 'Close import' : 'Import session'}</button>{#if sessions.length}<button class="secondary" on:click={() => selectSession(sessions[0])}>Open latest session <span>↗</span></button>{/if}</div></section>
 					{#if showImport && supabase}<section class="panel import-panel"><ImportSession {supabase} onDone={importDone} /></section>{/if}
