@@ -55,7 +55,7 @@ Conventions: SI units unless noted. Time `t` is seconds from the start of the **
 | throttle | real null | 0..1. AIM Street Triple: null (no channel) |
 | brake | real null | 0..1. AIM: null if the log has no brake channel |
 | gear | smallint null | 0 = neutral. AIM: null if absent |
-| rpm | real | |
+| rpm | real null | AIM log RPM channel is all zeros: null |
 | acc_lat | real | m/s², left-positive |
 | acc_long | real | m/s², accel-positive, braking negative |
 | steering | real null | LMU: steering wheel, -1..1 (left negative). AIM: null, use `lean` |
@@ -92,3 +92,4 @@ signed-in user (RLS applies).
 ## Changelog
 - v1.1: throttle/brake/gear nullable (AIM log lacks them); lean derived for AIM; braking-zone fallback on acc_long. UI must tolerate nulls.
 - v1.2 (note): source channel mapping gotchas. LMU 'G Force Lat/Long' channels are swapped; AIM IMU is rotated, so use GPS_InlineAcc / GPS_LateralAcc for acc_long / acc_lat. Normalised output must follow the contract signs. dev-engineer sent the exact mapping to dev-telemetry.
+- v1.3: samples.rpm nullable (AIM). AIM lean = atan(acc_lat/g) from smoothed GPS lateral accel, positive = left. dist is integrated from speed on both devices. LMU lat/lon are null (x/y provided). lmu-imola-2026-02-16 has no complete lap.
