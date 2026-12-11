@@ -52,14 +52,14 @@ Conventions: SI units unless noted. Time `t` is seconds from the start of the **
 | x, y | real null | local metres (ENU projected from lat/lon, or LMU world X/Z). Used for the track map |
 | lat, lon | double precision null | AIM has GPS; LMU may leave null |
 | speed | real | **m/s** |
-| throttle | real | 0..1 |
-| brake | real | 0..1 (AIM: front brake pressure normalised to 0..1, or 0/1 if only a switch) |
-| gear | smallint | 0 = neutral |
+| throttle | real null | 0..1. AIM Street Triple: null (no channel) |
+| brake | real null | 0..1. AIM: null if the log has no brake channel |
+| gear | smallint null | 0 = neutral. AIM: null if absent |
 | rpm | real | |
 | acc_lat | real | m/s², left-positive |
 | acc_long | real | m/s², accel-positive, braking negative |
 | steering | real null | LMU: steering wheel, -1..1 (left negative). AIM: null, use `lean` |
-| lean | real null | AIM only: lean angle, degrees |
+| lean | real null | AIM only: lean angle, degrees; derived from yaw rate x speed if no direct channel |
 | | | primary key (lap_id, i) |
 
 `sessions.owner_id` is the only RLS pivot. `laps` and `samples` policies join up to `sessions` (use a
@@ -69,7 +69,7 @@ Conventions: SI units unless noted. Time `t` is seconds from the start of the **
 
 ### `braking_zones`
 `id, lap_id fk, zone_index int, start_i int, end_i int, start_dist real, entry_speed real, min_speed real,
-peak_decel real (m/s²), x real, y real` — zone = brake > 0.1 sustained ≥ 0.3 s.
+peak_decel real (m/s²), x real, y real` — zone = brake > 0.1 sustained ≥ 0.3 s; where `brake` is null (AIM) use acc_long < -3 m/s² sustained ≥ 0.3 s.
 
 ### `corners`
 `id, session_id fk, corner_index int, name text null, apex_x real, apex_y real, start_dist real, end_dist real`
@@ -88,3 +88,6 @@ peak_decel real (m/s²), x real, y real` — zone = brake > 0.1 sustained ≥ 0.
 `list_sessions`, `get_lap_summary(session_id, lap_number?)`, `compare_laps(lap_a, lap_b)`,
 `find_braking_zones(session_id|lap_id)`, `corner_report(session_id, corner_index?)`. All read-only, run as the
 signed-in user (RLS applies).
+
+## Changelog
+- v1.1: throttle/brake/gear nullable (AIM log lacks them); lean derived for AIM; braking-zone fallback on acc_long. UI must tolerate nulls.
