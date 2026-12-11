@@ -1,11 +1,11 @@
-import adapter from '@sveltejs/adapter-auto';
+import adapter from '@sveltejs/adapter-vercel';
 import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 
 export default {
 	preprocess: vitePreprocess(),
 	kit: {
 		adapter: adapter(),
-		// One .env at the repo root serves the parsers, loader and web app. Only PUBLIC_* reaches the browser.
-		env: { dir: '..' }
+		// Local web config lives here; deployment reads PUBLIC_* from Vercel's runtime environment.
+		env: { dir: '.' }
 	}
 };
