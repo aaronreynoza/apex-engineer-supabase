@@ -106,7 +106,7 @@ const en: Record<string, string> = {
 	'login.hint': "At least 6 characters. You start with the shared demo sessions and can import your own.",
 	'login.wait': "One moment…",
 	'login.demo': "Demo account",
-	'login.demoBlurb': "Explore the demo sessions: Le Mans Ultimate at Imola and AIM on a Triumph Street Triple at El Jabalí.",
+	'login.demoBlurb': "Explore the 6 demo sessions: Le Mans Ultimate at Imola, a Triumph Street Triple at El Jabalí, and official AiM samples (kart and Audi TT Cup).",
 	'login.useDemo': "Use demo account",
 	'login.foot': "Secure access powered by Supabase Auth",
 	'nav.home': "Apex Engineer home",
