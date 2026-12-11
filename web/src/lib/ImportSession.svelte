@@ -75,6 +75,7 @@
 
 		for (const k of ['device_kind','source_file','track','vehicle'])
 			if (typeof session[k] !== 'string' || !session[k]) add(`session.json: "${k}" is required (text)`);
+		if (session.vehicle_type != null && !['car','motorcycle','kart'].includes(session.vehicle_type)) add('session.json: vehicle_type must be "car", "motorcycle" or "kart" (or omitted)');
 		if (!['lmu','aim_xrk'].includes(session.device_kind)) add('session.json: device_kind must be "lmu" or "aim_xrk"');
 		if (session.started_at != null && Number.isNaN(Date.parse(session.started_at))) add('session.json: started_at is not a date');
 		if (!Array.isArray(laps) || laps.length === 0) add('laps.json must be a non-empty array');
@@ -155,7 +156,7 @@
 			const { data: s, error: se } = await supabase.from('sessions').insert({
 				device_id: dev.id, source_file: session.source_file, track: session.track, vehicle: session.vehicle,
 				driver: session.driver ?? null, started_at: session.started_at ?? null, lap_count: laps.length,
-				meta: session.meta ?? {}
+				meta: session.meta ?? {}, vehicle_type: session.vehicle_type ?? null
 			}).select('id').single();
 			if (se) throw se;
 			sessionId = s.id;

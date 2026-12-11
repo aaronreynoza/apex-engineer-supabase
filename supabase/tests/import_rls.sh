@@ -32,6 +32,10 @@ try:
     rows=list(csv.DictReader(open(d+"samples.csv")))
     dev=req("GET","/rest/v1/devices?select=id&kind=eq."+s["device_kind"],ta)[1][0]["id"]
     base=dict(device_id=dev,source_file=s["source_file"],track=s["track"],vehicle=s["vehicle"],driver=s["driver"],started_at=s["started_at"],lap_count=len(laps),meta=s["meta"])
+    # per-session vehicle type: kart accepted, unknown rejected
+    c,r=req("POST","/rest/v1/sessions?select=id,vehicle_type",ta,dict(base,source_file="vt-kart",vehicle_type="kart"),prefer="return=representation"); check("vehicle_type kart accepted",c==201 and r[0]["vehicle_type"]=="kart")
+    check("vehicle_type 'tractor' rejected",req("POST","/rest/v1/sessions",ta,dict(base,source_file="vt-bad",vehicle_type="tractor"))[0]>=400)
+    req("DELETE","/rest/v1/sessions?source_file=eq.vt-kart",ta)
     # guards
     c,_=req("POST","/rest/v1/sessions",ta,dict(base,owner_id=B)); check("client-supplied other owner_id rejected",c in (401,403))
     c,_=req("POST","/rest/v1/sessions",ta,dict(base,is_shared=True)); check("client cannot create shared session",c>=400)

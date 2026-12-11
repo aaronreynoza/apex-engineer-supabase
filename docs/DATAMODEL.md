@@ -30,6 +30,7 @@ Conventions: SI units unless noted. Time `t` is seconds from the start of the **
 | lap_count | int | |
 | best_lap_id | uuid null | fk laps |
 | meta | jsonb | source-specific extras |
+| vehicle_type | text null | `car` \| `motorcycle` \| `kart`; overrides `devices.vehicle_type` (NULL = device default) |
 | is_shared | bool | default false. true = readable by every authenticated user (read-only); only the owner can write/flip it |
 
 ### `laps`
@@ -95,3 +96,4 @@ signed-in user (RLS applies). Via the hosted Supabase MCP in read_only mode they
 - v1.2 (note): source channel mapping gotchas. LMU 'G Force Lat/Long' channels are swapped; AIM IMU is rotated, so use GPS_InlineAcc / GPS_LateralAcc for acc_long / acc_lat. Normalised output must follow the contract signs. dev-engineer sent the exact mapping to dev-telemetry.
 - v1.3: samples.rpm nullable (AIM). AIM lean = atan(acc_lat/g) from smoothed GPS lateral accel, positive = left. dist is integrated from speed on both devices. LMU lat/lon are null (x/y provided). lmu-imola-2026-02-16 has no complete lap.
 - v1.4: `sessions.is_shared`. Shared sessions (and their laps/samples/braking_zones/corners/lap_summary) are SELECT-able by any authenticated user; owner-only writes. New sessions are private by default; the 4 demo sessions are shared.
+- v1.5: `sessions.vehicle_type` (nullable) overrides the device's type; effective type = coalesce(sessions.vehicle_type, devices.vehicle_type). session.json may carry `vehicle_type`.
