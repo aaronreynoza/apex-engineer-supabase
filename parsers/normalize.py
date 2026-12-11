@@ -251,7 +251,28 @@ def parse_aim(path: Path):
     # Lean is not logged. Estimate it from steady-state cornering: tan(lean) = lateral accel / g.
     lean = Series(acc_lat.t, np.degrees(np.arctan2(smooth(acc_lat.v, 13), G)))
 
-    rpm = chan("RPM")
+    def first(*names, scale=1.0):
+        for n in names:
+            c = chan(n, scale)
+            if c is not None and len(c.v):
+                return c, n
+        return None, None
+
+    # Channel names differ per AIM installation; map the common ones, leave the rest null.
+    rpm, rpm_name = first("RPM", "RPM_ENG")
+    throttle, throttle_name = first("POS_THROTTLE", "TPS", "Throttle", scale=0.01)
+    gear, gear_name = first("GEAR", "Gear")
+    if gear is not None:
+        gear.step = True
+    brake, brake_name = first("P_BRK_FRONT", "Brake Press", "BrakePress")
+    brake_note = None
+    if brake is not None:
+        peak = float(np.percentile(brake.v, 99.5)) if len(brake.v) else 0.0
+        if peak > 0:
+            brake.v = np.clip(brake.v / peak, 0.0, 1.0)
+            brake_note = f"{brake_name} normalised to 0..1 by the session's 99.5th percentile ({peak:.1f} bar)"
+        else:
+            brake = None
     rpm_note = None
     if rpm is not None and not np.any(rpm.v > 0):
         rpm, rpm_note = None, "RPM channel present but all zero (logger not wired to the ECU); written as null"
@@ -273,11 +294,16 @@ def parse_aim(path: Path):
         started = (gps - dt.timedelta(seconds=18)).replace(microsecond=0).isoformat()  # GPS -> UTC leap seconds
 
     venue = md.get("Venue")
+    vehicle_raw = (md.get("Vehicle") or "").strip()
+    is_street_triple = "street triple" in vehicle_raw.lower()
+    vehicle = "Triumph Street Triple" if is_street_triple else (vehicle_raw or "Unknown vehicle (AIM log)")
+    if not is_street_triple:
+        lean = None  # lean from lateral accel only means something on a motorcycle
     session = {
         "device_kind": "aim_xrk",
         "source_file": path.name,
         "track": "El Jabali" if venue == "JB" else venue,
-        "vehicle": "Triumph Street Triple",
+        "vehicle": vehicle,
         "driver": md.get("Driver"),
         "started_at": started,
         "meta": {
@@ -287,15 +313,21 @@ def parse_aim(path: Path):
             "xy_origin": {"lat": lat0, "lon": lon0},
             "acc_source": "GPS_LateralAcc / GPS_InlineAcc",
             "sign_checks": {"acc_lat": [s_lat, c_lat], "acc_long": [s_long, c_long]},
-            "lean_source": "estimated: atan(acc_lat / g) on 0.5 s smoothed GPS lateral accel (= speed x yaw rate), positive = leaning left; not a measured channel",
-            "not_logged": ["throttle", "brake", "gear", "steering"] + (["rpm"] if rpm is None else []),
+            "lean_source": ("estimated: atan(acc_lat / g) on 0.5 s smoothed GPS lateral accel (= speed x yaw rate), "
+                            "positive = leaning left; not a measured channel") if lean is not None
+                           else "not computed: vehicle is not a known motorcycle",
+            "channel_map": {"rpm": rpm_name, "throttle": throttle_name, "gear": gear_name, "brake": brake_name},
+            "brake_note": brake_note,
+            "not_logged": [n for n, c in [("throttle", throttle), ("brake", brake), ("gear", gear), ("rpm", rpm)] if c is None]
+                          + ["steering"],
             "rpm_note": rpm_note,
             "lap_types": [l["lap_type"] for l in raw_laps],
         },
     }
     channels = {
         "x": Series(lat.t, x), "y": Series(lat.t, y), "lat": lat, "lon": lon,
-        "speed": speed, "rpm": rpm, "acc_lat": acc_lat, "acc_long": acc_long, "lean": lean,
+        "speed": speed, "rpm": rpm, "throttle": throttle, "brake": brake, "gear": gear,
+        "acc_lat": acc_lat, "acc_long": acc_long, "lean": lean,
     }
     return segments, {k: v for k, v in channels.items() if v is not None}, session
 
