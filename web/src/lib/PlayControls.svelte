@@ -19,6 +19,7 @@
 	const lateralG = $derived(current ? current.acc_lat / 9.80665 : null);
 	const longitudinalG = $derived(current ? current.acc_long / 9.80665 : null);
 	const resultantG = $derived(current ? Math.hypot(current.acc_lat, current.acc_long) / 9.80665 : null);
+	const hasLean = $derived(samples.some((sample) => sample.lean !== null));
 
 	$effect(() => {
 		const max = samples.length - 1;
@@ -97,6 +98,7 @@
 		<div class="readout"><span>BRAKE</span><strong>{percent(current?.brake ?? null)}</strong></div>
 		<div class="readout"><span>GEAR</span><strong>{current?.gear === null || current?.gear === undefined ? 'N/A' : current.gear === 0 ? 'N' : current.gear}</strong></div>
 		<div class="readout g-readout"><span>G-FORCE · LAT / LONG</span><strong>{lateralG === null ? '—' : `${lateralG.toFixed(2)} / ${longitudinalG?.toFixed(2)}`}<small> g</small></strong><em>{resultantG === null ? 'total —' : `total ${resultantG.toFixed(2)} g`}</em></div>
+		{#if hasLean}<div class="readout"><span>LEAN</span><strong>{current?.lean === null || current?.lean === undefined ? '—' : `${Math.abs(current.lean).toFixed(0)}° ${current.lean > 0 ? 'L' : current.lean < 0 ? 'R' : ''}`}</strong></div>{/if}
 	</div>
 </section>
 

@@ -3,10 +3,11 @@
 	// rpc lap_delta and rpc compare_laps, and corners. Shared distance cursor: bind:cursor or listen with oncursor.
 	// Sign conventions (from the SQL): delta_s = time(B) - time(A) at the same distance, so > 0 means B is behind.
 	import type { SupabaseClient } from '@supabase/supabase-js';
+	import CompareReplay from '$lib/compare/CompareReplay.svelte';
 
 	type LapRef = { id: string; lap_number: number; lap_time_s: number; is_valid: boolean };
 	type SessionRef = { id: string; best_lap_id?: string | null; device?: { vehicle_type: string } | null; laps?: LapRef[] };
-	type Pt = { i: number; dist: number; x: number | null; y: number | null; speed: number; throttle: number | null;
+	type Pt = { i: number; t: number; dist: number; x: number | null; y: number | null; speed: number; throttle: number | null;
 		brake: number | null; acc_long: number; lean: number | null };
 	type CornerRow = { corner_index: number; corner_name: string; time_lost_s: number | null; brake_point_diff_m: number | null;
 		min_speed_diff_kmh: number | null; exit_speed_diff_kmh: number | null; drive_point_diff_m: number | null; lean_diff_deg: number | null };
@@ -53,7 +54,7 @@
 		const rows: Pt[] = [];
 		for (let from = 0; ; from += 1000) {
 			const { data, error: err } = await client.from('samples')
-				.select('i,dist,x,y,speed,throttle,brake,acc_long,lean').eq('lap_id', lapId).order('i').range(from, from + 999);
+				.select('i,t,dist,x,y,speed,throttle,brake,acc_long,lean').eq('lap_id', lapId).order('i').range(from, from + 999);
 			if (err) throw new Error(err.message);
 			rows.push(...((data ?? []) as Pt[]));
 			if (!data || data.length < 1000) break;
@@ -233,6 +234,8 @@
 			{#if loading}<span class="muted">loading…</span>{/if}
 		</div>
 	</div>
+
+	{#if ptsA.length > 1}<CompareReplay points={ptsA} bind:cursor {oncursor} />{/if}
 
 	{#if !supabase}
 		<div class="empty">Sign in to compare laps.</div>
