@@ -63,11 +63,23 @@ try:
     codes=[req("POST","/rest/v1/sessions",ta,dict(base,source_file=f"x{k}"))[0] for k in range(5)]
     print("codes",codes); check("5-session cap enforced",codes[:4]==[201]*4 and codes[4]>=400)
     check("lap_number > 60 rejected",req("POST","/rest/v1/laps",ta,[dict(session_id=sid,lap_number=61,lap_time_s=1,is_valid=True)])[0]>=400)
-    check("samples.i > 12000 rejected",req("POST","/rest/v1/samples",ta,[dict(row(rows[0]),i=12001)])[0]>=400)
+    check("samples.i > 4000 rejected",req("POST","/rest/v1/samples",ta,[dict(row(rows[0]),i=4001)])[0]>=400)
     # empty import is rejected and cleaned up
     c,r=req("DELETE","/rest/v1/sessions?source_file=like.x*",ta,prefer="return=representation")
     c,r=req("POST","/rest/v1/sessions?select=id",ta,dict(base,source_file="empty"),prefer="return=representation")
     c,fin=req("POST","/rest/v1/rpc/finalize_import",ta,{"p_session_id":r[0]["id"]}); check("empty import rejected + removed",fin.get("ok") is False and req("GET","/rest/v1/sessions?id=eq."+r[0]["id"],ta)[1]==[])
+    # write-path cap: direct inserts (skipping finalize_import) cannot exceed 60,000 samples per session
+    req("DELETE","/rest/v1/sessions?source_file=like.x*",ta); req("DELETE","/rest/v1/sessions?source_file=eq.empty",ta)
+    c,r=req("POST","/rest/v1/sessions?select=id",ta,dict(base,source_file="capbomb"),prefer="return=representation"); cid=r[0]["id"]
+    c,lr=req("POST","/rest/v1/laps?select=id",ta,[dict(session_id=cid,lap_number=n,lap_time_s=90,is_valid=True) for n in range(1,21)],prefer="return=representation")
+    cl=[l["id"] for l in lr]; fixed=dict(t=0,dist=0,speed=1,acc_lat=0,acc_long=0)
+    allrows=[dict(lap_id=l,i=k,**fixed) for l in cl for k in range(3001)]   # 60,020 rows
+    codes=[req("POST","/rest/v1/samples",ta,allrows[k:k+2000])[0] for k in range(0,len(allrows),2000)]
+    check("direct inserts stop at the 60,000-sample cap",201 in codes and any(x>=400 for x in codes) and codes[:29]==[201]*29)
+    n=req("GET","/rest/v1/samples?select=i&lap_id=in.("+",".join(cl)+")&limit=1",ta)  # still readable
+    check("sample i > 4000 rejected",req("POST","/rest/v1/samples",ta,[dict(lap_id=cl[0],i=4001,**fixed)])[0]>=400)
+    check("service role (loader path) bypasses the sample cap",req("POST","/rest/v1/samples",None,[dict(lap_id=cl[0],i=3500,**fixed)],key=SVC)[0]==201)
+    req("DELETE","/rest/v1/sessions?id=eq."+cid,ta)
     # shared demo data untouched by a normal user
     shared=req("GET","/rest/v1/sessions?select=id&is_shared=eq.true",ta)[1]; check("A sees 4 shared + own import",len(shared)==4)
     check("A cannot delete a shared session",req("DELETE","/rest/v1/sessions?id=eq."+shared[0]["id"],ta,prefer="return=representation")[1]==[])
