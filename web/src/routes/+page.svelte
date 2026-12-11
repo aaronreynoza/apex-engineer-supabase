@@ -18,6 +18,7 @@
 	let configured = Boolean(env.PUBLIC_SUPABASE_URL && env.PUBLIC_SUPABASE_ANON_KEY);
 	let userEmail = '';
 	let currentUserId = '';
+	let loadGeneration = 0;
 	let email = '';
 	let password = '';
 	let authError = '';
@@ -96,6 +97,7 @@
 					selectedSession = emptySession;
 					view = 'sessions';
 					currentUserId = nextUserId;
+					loadGeneration += 1;
 					if (nextUserId) void loadSessions();
 					else telemetryLoading = false;
 				}
@@ -152,11 +154,14 @@
 
 	async function loadSessions() {
 		if (!supabase) return;
+		const generation = ++loadGeneration;
 		telemetryLoading = true;
 		const { data, error } = await supabase.from('sessions')
 			.select('id, track, vehicle, driver, started_at, lap_count, best_lap_id, devices(kind,name,vehicle_type), laps!laps_session_id_fkey(id,session_id,lap_number,lap_time_s,is_valid)')
 			.order('started_at', { ascending: false })
 			.order('lap_number', { ascending: true, referencedTable: 'laps' });
+		// A newer load or an account switch happened while this request was in flight: drop the stale result.
+		if (generation !== loadGeneration) return;
 		if (error || !data) { loadError = tr('load.sessions', { msg: error?.message ?? tr('load.noData') }); telemetryLoading = false; return; }
 		loadError = '';
 		sessions = data.map((row: any) => ({ ...row, device: Array.isArray(row.devices) ? row.devices[0] : row.devices, laps: (row.laps ?? []).map((lap: Lap) => ({ ...lap, samples: [], braking_zones: [] })) }));
