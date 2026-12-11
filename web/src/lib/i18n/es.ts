@@ -98,7 +98,7 @@ const es: Record<string, string> = {
 	'load.telemetry': "Cargando telemetría de la sesión…",
 	'cfg.title': "Supabase no está configurado.",
 	'cfg.body': "Define PUBLIC_SUPABASE_URL y PUBLIC_SUPABASE_ANON_KEY (ver .env.example) y reinicia la app. Sin ellas no se pueden mostrar datos.",
-	'login.title': "Tu telemetría, en foco.",
+	'login.title': "Tu telemetría, en palabras que entiendes.",
 	'login.sub': "Inicia sesión para revisar tus sesiones y encontrar el tiempo que dejaste en la pista.",
 	'login.signin': "Iniciar sesión",
 	'login.create': "Crear cuenta",
