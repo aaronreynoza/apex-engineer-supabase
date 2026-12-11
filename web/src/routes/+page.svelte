@@ -6,7 +6,10 @@
 	import EngineerTab from '$lib/EngineerTab.svelte';
 	import ImportSession from '$lib/ImportSession.svelte';
 	import MapLayer from '$lib/MapLayer.svelte';
+	import { georefFor, withGeo } from '$lib/map/georef';
 	import PlayControls from '$lib/PlayControls.svelte';
+	import LangToggle from '$lib/LangToggle.svelte';
+	import { initLang, t, lang } from '$lib/i18n';
 	import { formatLapTime, type BrakingZone, type Lap, type Sample, type Session } from '$lib/telemetry';
 
 	let supabase: SupabaseClient | null = null;
@@ -48,7 +51,8 @@
 	$: playMarker = validPoints.length && playSample && playSample.x !== null && playSample.y !== null ? mapPosition(playSample.x, playSample.y) : null;
 	$: accelCursorX = samples.length > 1 ? 48 + (playIndex / (samples.length - 1)) * 540 : null;
 	$: speedCursorX = playSample && samples.length ? 20 + (playSample.dist / (samples[samples.length - 1].dist || 1)) * 570 : null;
-	$: hasGps = samples.some((sample) => sample.lat !== null && sample.lon !== null);
+	$: geoSamples = withGeo(samples, georefFor(selectedSession?.track));
+	$: hasGps = geoSamples.some((sample) => sample.lat !== null && sample.lon !== null);
 	$: validPoints = samples.filter((sample) => sample.x !== null && sample.y !== null);
 	$: mapSegments = makeSegments(validPoints);
 	$: mapBrakingZones = selectedLap?.braking_zones ?? [];
@@ -60,6 +64,7 @@
 	$: deltaPath = deltaLinePath(deltaPoints, 20, 20, 570, 168);
 
 	onMount(() => {
+		initLang();
 		ready = true;
 		const url = env.PUBLIC_SUPABASE_URL;
 		const key = env.PUBLIC_SUPABASE_ANON_KEY;
@@ -306,7 +311,7 @@
 			<div class="profile"><div class="avatar">{userEmail.slice(0, 1).toUpperCase()}</div><div class="profile-copy"><strong>{userEmail}</strong><small>Signed in</small></div>{#if userEmail}<button class="icon-button" title="Sign out" on:click={signOut}>↗</button>{/if}</div>
 		</aside>
 		<main class="main-area">
-			<header class="topbar"><button class="mobile-menu" on:click={() => menuOpen = !menuOpen}>☰</button><div class="breadcrumbs"><span>Workspace</span><span class="crumb-slash">/</span>{#if view === 'sessions'}<strong>Sessions</strong>{:else}<button on:click={() => view = 'sessions'}>Sessions</button><span class="crumb-slash">/</span><strong>{selectedSession.track}</strong>{/if}</div><div class="top-actions"><span class="live-state"><i></i>CONNECTED</span><button class="logout-button" on:click={signOut}>Log out</button></div></header>
+			<header class="topbar"><button class="mobile-menu" on:click={() => menuOpen = !menuOpen}>☰</button><div class="breadcrumbs"><span>{$t('nav.workspace')}</span><span class="crumb-slash">/</span>{#if view === 'sessions'}<strong>{$t('nav.sessions')}</strong>{:else}<button on:click={() => view = 'sessions'}>{$t('nav.sessions')}</button><span class="crumb-slash">/</span><strong>{selectedSession.track}</strong>{/if}</div><div class="top-actions"><span class="live-state"><i></i>{$t('status.connected')}</span><LangToggle /><button class="logout-button" on:click={signOut}>{$t('auth.logout')}</button></div></header>
 			<div class="content">
 			{#if loadError}<div class="load-error" role="alert">{loadError}</div>{/if}
 			{#if telemetryLoading}
@@ -344,7 +349,7 @@
 					<div class="detail-toolbar"><div><span class="toolbar-title">Lap analysis</span><span class="lap-count">{laps.length} available</span></div><div class="lap-controls"><label for="lap-select">LAP</label><select id="lap-select" value={selectedLapId} on:change={(event) => chooseLap(event.currentTarget.value)}>{#each laps as lap}<option value={lap.id}>Lap {lap.lap_number} · {formatLapTime(lap.lap_time_s)}{lap.is_valid ? '' : ' · invalid'}</option>{/each}</select><button class:compare-on={showCompare} class="compare-toggle" on:click={() => showCompare = !showCompare}><span class="toggle-dot"></span> Compare</button>{#if showCompare && laps.length > 1}<select aria-label="Compare with lap" value={compareLapId} on:change={(event) => chooseCompareLap(event.currentTarget.value)}>{#each laps.filter((lap) => lap.id !== selectedLapId) as lap}<option value={lap.id}>Lap {lap.lap_number}</option>{/each}</select>{/if}</div></div>
 					<div class="analysis-grid">
 						<section class="panel map-panel"><div class="panel-heading"><div><h2>Track map</h2><p>Speed trace <span class="hint-dot">ⓘ</span></p></div>{#if hasGps}<div class="map-switch" role="tablist"><button role="tab" aria-selected={mapView === 'real'} class:active={mapView === 'real'} on:click={() => mapView = 'real'}>Satellite / Street</button><button role="tab" aria-selected={mapView === 'track'} class:active={mapView === 'track'} on:click={() => mapView = 'track'}>Speed trace</button></div>{/if}<div class="map-legend"><span class="legend-low"></span> Low <span class="legend-high"></span> High <span class="legend-brake"></span> Braking</div></div>
-							{#if hasGps && mapView === 'real'}<div class="real-map"><MapLayer {samples} brakingZones={mapBrakingZones} cursorIndex={playIndex} /></div>{:else}<div class="track-map"><svg viewBox="0 0 800 420" role="img" aria-label="Track map colored by speed"><defs><filter id="glow"><feGaussianBlur stdDeviation="3" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><path class="track-shadow" d={mapSegments.length ? `M ${mapSegments[0].x1} ${mapSegments[0].y1} ` + mapSegments.map((s) => `L ${s.x2} ${s.y2}`).join(' ') : ''} /><g filter="url(#glow)">{#each mapSegments as segment}<line x1={segment.x1} y1={segment.y1} x2={segment.x2} y2={segment.y2} stroke={segment.color} stroke-width="4" stroke-linecap="round" />{/each}</g>{#each mapBrakingZones as zone}<g transform={`translate(${mapPosition(zone.x, zone.y).x},${mapPosition(zone.x, zone.y).y})`}><circle r="11" class="brake-marker"/><text y="4" text-anchor="middle" class="brake-number">{zone.zone_index}</text></g>{/each}{#if playMarker}<circle cx={playMarker.x} cy={playMarker.y} r="8" class="play-marker" />{/if}</svg><div class="map-empty-note">{validPoints.length ? '' : 'No position samples for this lap'}</div></div>{/if}
+							{#if hasGps && mapView === 'real'}<div class="real-map"><MapLayer samples={geoSamples} brakingZones={mapBrakingZones} cursorIndex={playIndex} /></div>{:else}<div class="track-map"><svg viewBox="0 0 800 420" role="img" aria-label="Track map colored by speed"><defs><filter id="glow"><feGaussianBlur stdDeviation="3" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><path class="track-shadow" d={mapSegments.length ? `M ${mapSegments[0].x1} ${mapSegments[0].y1} ` + mapSegments.map((s) => `L ${s.x2} ${s.y2}`).join(' ') : ''} /><g filter="url(#glow)">{#each mapSegments as segment}<line x1={segment.x1} y1={segment.y1} x2={segment.x2} y2={segment.y2} stroke={segment.color} stroke-width="4" stroke-linecap="round" />{/each}</g>{#each mapBrakingZones as zone}<g transform={`translate(${mapPosition(zone.x, zone.y).x},${mapPosition(zone.x, zone.y).y})`}><circle r="11" class="brake-marker"/><text y="4" text-anchor="middle" class="brake-number">{zone.zone_index}</text></g>{/each}{#if playMarker}<circle cx={playMarker.x} cy={playMarker.y} r="8" class="play-marker" />{/if}</svg><div class="map-empty-note">{validPoints.length ? '' : 'No position samples for this lap'}</div></div>{/if}
 							<div class="play-wrap"><PlayControls {samples} bind:cursorIndex={playIndex} /></div>
 							<div class="map-footer"><span><i class="coordinate-dot"></i> {selectedSession.track.toUpperCase()} · LAP {selectedLap?.lap_number ?? '—'}</span><span>{selectedLap?.braking_zones?.length ?? 0} braking zones <b>·</b> {validPoints.length} GPS points</span></div>
 						</section>
