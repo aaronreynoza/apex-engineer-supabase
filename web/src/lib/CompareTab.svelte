@@ -3,6 +3,8 @@
 	// rpc lap_delta and rpc compare_laps, and corners. Shared distance cursor: bind:cursor or listen with oncursor.
 	// Sign conventions (from the SQL): delta_s = time(B) - time(A) at the same distance, so > 0 means B is behind.
 	import type { SupabaseClient } from '@supabase/supabase-js';
+	import { lang } from '$lib/i18n';
+	import { compareHint } from '$lib/engineerHints';
 	import CompareReplay from '$lib/compare/CompareReplay.svelte';
 
 	type LapRef = { id: string; lap_number: number; lap_time_s: number; is_valid: boolean };
@@ -211,7 +213,11 @@
 		return `${n > 0 ? '+' : ''}${n.toFixed(digits)}${unit}`;
 	}
 	const ranked = $derived([...(cmp?.corners ?? [])].sort((x, y) => (y.time_lost_s ?? 0) - (x.time_lost_s ?? 0)));
-	const hintFor = (name: string) => cmp?.biggest_losses?.find((h) => h.corner === name)?.hint ?? '';
+	const hintFor = (name: string) => {
+		if (!cmp?.biggest_losses?.some((h) => h.corner === name)) return '';
+		const row = cmp.corners.find((c) => c.corner_name === name);
+		return row ? compareHint(row, $lang) : '';
+	};
 	const maxLoss = $derived(Math.max(0.01, ...ranked.map((c) => Math.abs(c.time_lost_s ?? 0))));
 	const cornerMid = (idx: number) => { const c = corners.find((k) => k.corner_index === idx); return c ? (c.start_dist + c.end_dist) / 2 : null; };
 </script>

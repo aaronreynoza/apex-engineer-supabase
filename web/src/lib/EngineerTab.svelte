@@ -2,6 +2,8 @@
 	// Engineer tab: renders public.session_engineer_report(p_session_id) (supabase/migrations/*_engineer_report.sql).
 	// Self-contained: give it the signed-in Supabase client and a session id. RLS applies (security invoker rpc).
 	import type { SupabaseClient } from '@supabase/supabase-js';
+	import { lang } from '$lib/i18n';
+	import { cornerSuggestion, consistencyNote, reportSummary } from '$lib/engineerHints';
 
 	type Corner = {
 		corner_index: number;
@@ -38,6 +40,7 @@
 	let { supabase, sessionId }: { supabase: SupabaseClient | null; sessionId: string } = $props();
 
 	let report = $state<Report | null>(null);
+	const suggestionsL = $derived(report ? [...report.corners].sort((a, b) => b.gain_s - a.gain_s).map((c) => cornerSuggestion(c, report?.best_lap?.lap_number, $lang)).filter((x): x is string => !!x) : []);
 	let loading = $state(false);
 	let error = $state('');
 
@@ -136,12 +139,12 @@
 			<div class="panel">
 				<div class="head"><h2>Engineer's notes</h2><p>{report.session.vehicle} · {report.session.track}</p></div>
 				<ul class="summary">
-					{#each report.summary as line}<li>{line}</li>{/each}
+					{#each reportSummary(report, $lang) as line}<li>{line}</li>{/each}
 				</ul>
-				{#if report.suggestions.length}
+				{#if suggestionsL.length}
 					<div class="sub">WHAT TO TRY NEXT RUN</div>
 					<ol class="suggestions">
-						{#each report.suggestions.slice(0, 5) as s}<li>{s}</li>{/each}
+						{#each suggestionsL.slice(0, 5) as s}<li>{s}</li>{/each}
 					</ol>
 				{/if}
 			</div>
@@ -206,7 +209,7 @@
 											{signed(c.vs_fastest.min_speed_kmh, 1, ' km/h min')},
 											{signed(c.vs_fastest.exit_speed_kmh, 1, ' exit')}{#if isBike && c.vs_fastest.lean_deg !== null}, {signed(c.vs_fastest.lean_deg, 1, '° lean')}{/if}
 										{/if}
-										{#if c.consistency_note}<small>{c.consistency_note}</small>{/if}
+										{#if consistencyNote(c, $lang)}<small>{consistencyNote(c, $lang)}</small>{/if}
 									</td>
 								</tr>
 							{/each}
