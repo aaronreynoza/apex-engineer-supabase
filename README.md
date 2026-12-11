@@ -43,7 +43,7 @@ Prerequisites: [`uv`](https://docs.astral.sh/uv/), Node 20+ with npm, `psql`, a 
 `datalogs/` (git-ignored, never committed).
 
 ```bash
-cp .env.example .env     # fill in every value (names and where to find them are in the file)
+cp .env.example .env     # loader/migrations/tests config; the web app has its own web/.env (see step 4)
 ```
 
 1. **Normalize the logs**
@@ -85,8 +85,10 @@ cp .env.example .env     # fill in every value (names and where to find them are
    npm run build        # production build (Vercel adapter)
    ```
 
-   It reads `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_ANON_KEY` and optionally `PUBLIC_DEMO_EMAIL` /
-   `PUBLIC_DEMO_PASSWORD` from the repo-root `.env`. On Vercel set exactly those four variables.
+   The web app reads its config from **`web/.env`** (git-ignored), not the repo-root `.env`. Create it once with
+   `cp web/.env.example web/.env` and fill `PUBLIC_SUPABASE_URL` and `PUBLIC_SUPABASE_ANON_KEY` (plus optionally
+   `PUBLIC_DEMO_EMAIL` / `PUBLIC_DEMO_PASSWORD` to show the demo login). Only these `PUBLIC_*` names exist for the
+   web app; on Vercel (root directory `web/`) set exactly those four variables.
 
 5. **Tests** (against the hosted project in `.env`; they create and delete throwaway users):
 
