@@ -15,7 +15,7 @@
 	const REQUIRED = ['lap_number','i','t','dist','speed','acc_lat','acc_long'];
 	// [min, max] sanity ranges; columns not listed only need to be finite numbers
 	const RANGE: Record<string, [number, number]> = {
-		i: [0, 12000], t: [0, 3600], dist: [0, 100000], speed: [0, 150], throttle: [0, 1], brake: [0, 1],
+		i: [0, 4000], t: [0, 3600], dist: [0, 100000], speed: [0, 150], throttle: [0, 1], brake: [0, 1],
 		gear: [0, 12], rpm: [0, 30000], acc_lat: [-100, 100], acc_long: [-100, 100], steering: [-1.5, 1.5],
 		lean: [-90, 90], lat: [-90, 90], lon: [-180, 180]
 	};

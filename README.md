@@ -13,106 +13,133 @@ flowchart LR
   A[LMU .duckdb] --> P[parsers/normalize]
   B[AIM .xrk] --> P
   P -->|session.json, laps.json, samples.csv| L[loader/load.py]
-  L --> DB[(Supabase Postgres<br/>sessions, laps, samples<br/>RLS by owner)]
-  DB --> W[SvelteKit web UI<br/>track map, braking, accel]
-  DB --> M[Supabase MCP] --> C[Claude as race engineer]
+  U[Browser import] -->|own JWT, RLS| DB
+  L --> DB[(Supabase Postgres, hosted<br/>sessions, laps, samples, zones, corners<br/>RLS: owner + is_shared)]
+  DB --> F[Engineer SQL functions<br/>compare_laps, corner_report, ...]
+  F --> W[SvelteKit web UI on Vercel]
+  F --> M[Supabase MCP] --> C[Claude as race engineer]
 ```
 
 The schema contract is [`docs/DATAMODEL.md`](docs/DATAMODEL.md). Both devices land in the same `sessions`, `laps`
-and `samples` tables (10 Hz, SI units); a channel a device does not log is null (the bike has no throttle, brake,
-gear or rpm channel).
+and `samples` tables (10 Hz, SI units); a channel a device does not log is null. The web call shapes are in
+[`docs/WEB_RPC.md`](docs/WEB_RPC.md).
 
-## Prerequisites
+## Live demo
 
-- [`uv`](https://docs.astral.sh/uv/) (Python parsers and loader), Node 20+ and npm (web), `psql`
-- A Supabase project, and one user created in it (Authentication -> Users) to own the demo data
-- The raw logs in `datalogs/` (git-ignored, never committed)
+**https://apex-engineer-zeta.vercel.app**
 
-## Setup
+1. The login page shows the public demo account; use it, or **Create account** (email confirmation is off).
+2. Everyone sees the four **shared demo sessions** (two LMU at Imola, two AIM at El Jabalí). Sessions you import
+   are private to you.
+3. Open a session: **Telemetry** (track map with the racing line coloured by speed, braking points, charts) and
+   **Engineer** (per-corner time loss, ideal lap, plain-language hints from the SQL functions).
+4. **Import session** takes a unified-format session (`session.json`, `laps.json`, `samples.csv`). Template to
+   download: `web/static/templates/unified/` (a synthetic oval). Limits: 5 sessions per user, 60 laps and 60,000
+   samples per session, samples.csv up to 25 MB, sample index 0..4000 per lap.
 
-```bash
-cp .env.example .env      # fill in every value; names and where to find them are in the file
-```
+## Run it yourself
 
-`LOADER_OWNER_ID` is the `auth.users.id` of the demo user. `SUPABASE_SERVICE_ROLE_KEY` and `DATABASE_URL` stay on
-your machine; they are never used by the browser.
-
-## 1. Normalize the logs
-
-```bash
-parsers/normalize-all
-# or one file: parsers/normalize datalogs/lmu-imola-2026-04-13.duckdb --out out/lmu-imola-2026-04-13/
-```
-
-Writes `out/<name>/session.json`, `laps.json`, `samples.csv` and `samples.parquet` for each log
-(details in [`parsers/README.md`](parsers/README.md)). Expected:
-
-```
-lmu-imola-2026-02-16.duckdb: 2 laps (0 valid), 1356 samples
-lmu-imola-2026-04-13.duckdb: 7 laps (5 valid), 6740 samples
-aim-streettriple-jb-0056.xrk: 3 laps (1 valid), 2618 samples
-aim-streettriple-jb-0058.xrk: 7 laps (5 valid), 7710 samples
-```
-
-## 2. Apply the migrations
+Prerequisites: [`uv`](https://docs.astral.sh/uv/), Node 20+ with npm, `psql`, a Supabase project, and the raw logs in
+`datalogs/` (git-ignored, never committed).
 
 ```bash
-set -a; . ./.env; set +a
-for f in supabase/migrations/*.sql; do psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$f"; done
+cp .env.example .env     # fill in every value (names and where to find them are in the file)
 ```
 
-## 3. Load into Supabase
+1. **Normalize the logs**
+
+   ```bash
+   parsers/normalize-all    # writes out/<name>/session.json, laps.json, samples.csv (+ parquet), git-ignored
+   ```
+
+   Expected: LMU 2026-02-16 2 laps (0 valid), LMU 2026-04-13 7 laps (5 valid), AIM 0056 3 laps (1 valid), AIM 0058
+   7 laps (5 valid); 18,424 samples in total. Details: [`parsers/README.md`](parsers/README.md).
+
+2. **Apply the migrations** to an empty project (they are not re-runnable):
+
+   ```bash
+   set -a; . ./.env; set +a
+   for f in supabase/migrations/*.sql; do psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -1 -f "$f"; done
+   ```
+
+   `DATABASE_URL` is the Supabase Postgres connection string (session pooler works). Later migrations after the
+   first load can be applied one at a time the same way.
+
+3. **Create the seed owner and load the data.** Create a dedicated user (Authentication -> Users, a random
+   password nobody uses) and put its id in `LOADER_OWNER_ID`. It owns the shared demo data, so nobody who logs in
+   can modify it.
+
+   ```bash
+   LOADER_SHARED=true loader/load.py out/lmu-imola-* out/aim-streettriple-*   # shared = readable by every signed-in user
+   ```
+
+   Prints one line per session with laps, samples, braking zones and corners. Re-running replaces a session and
+   keeps its sharing flag. For the four demo logs expect 4 sessions, 19 laps, 18,424 samples (any other logs in `datalogs/` are normalized
+   too, but only load what you want to show).
+
+4. **Web UI**
+
+   ```bash
+   cd web && npm install
+   npm run dev          # http://localhost:5173
+   npm run build        # production build (Vercel adapter)
+   ```
+
+   It reads `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_ANON_KEY` and optionally `PUBLIC_DEMO_EMAIL` /
+   `PUBLIC_DEMO_PASSWORD` from the repo-root `.env`. On Vercel set exactly those four variables.
+
+5. **Tests** (against the hosted project in `.env`; they create and delete throwaway users):
+
+   ```bash
+   supabase/tests/shared_rls.sh    # sharing + owner isolation + write denial
+   supabase/tests/import_rls.sh    # browser-import path, caps, cross-user isolation
+   ```
+
+### Import a session from the CLI
+
+`parsers/normalize <file> --out out/<name>/`, then `loader/load.py out/<name>` (without `LOADER_SHARED` it is
+private to `LOADER_OWNER_ID`). Raw `.duckdb`/`.xrk` files cannot be uploaded from the browser, only the normalized
+format.
+
+## Claude as race engineer (Supabase MCP)
 
 ```bash
-loader/load.py out/*/
+claude mcp add --transport http supabase "https://mcp.supabase.com/mcp?project_ref=<project-ref>&read_only=true"
 ```
 
-Prints one line per session (`session <uuid>, N laps, M samples`). Re-running replaces a session with the same
-source file. With all four logs loaded: 4 sessions, 19 laps, 18,424 samples.
+`<project-ref>` is the subdomain of `PUBLIC_SUPABASE_URL`. Run `/mcp` in Claude Code and sign in to Supabase
+(OAuth); in Claude Desktop or claude.ai add the same URL as a custom connector. Then paste the prompt from
+[`docs/ENGINEER_PROMPT.md`](docs/ENGINEER_PROMPT.md) (section 2) and try the five questions with real answers in
+[`docs/DEMO_QUESTIONS.md`](docs/DEMO_QUESTIONS.md).
 
-## 4. Run the web UI
+The race-engineer tools are SQL functions (`list_sessions`, `get_lap_summary`, `compare_laps`, `lap_delta`,
+`corner_report`, `find_braking_zones`, `session_engineer_report`) that Claude calls through `execute_sql`.
 
-```bash
-cd web
-npm install
-npm run dev
-```
+> **The MCP is the project owner's admin tool.** It signs in as the Supabase account owner and runs SQL as
+> `supabase_read_only_user`, which **bypasses RLS** and sees every session, including users' private imports. Do
+> not hand this connection to other people, and do not commit `.mcp.json`.
 
-Open http://localhost:5173 and sign in with the demo user. The web app reads `PUBLIC_SUPABASE_URL` and
-`PUBLIC_SUPABASE_ANON_KEY` from the repo-root `.env`; nothing else is exposed to the browser.
+## Security notes
 
-## 5. Connect Claude (Supabase MCP)
+- **RLS everywhere.** `sessions.owner_id = auth.uid()` is the only pivot; laps, samples, braking zones and corners
+  follow their session. Owners have full access to their own rows. `sessions.is_shared = true` adds read-only
+  access for every signed-in user; clients cannot set the flag, so only the service path (the loader with
+  `LOADER_SHARED=true`) can publish data. `anon` has no access. The engineer functions are `SECURITY INVOKER`, so
+  RLS applies to them too.
+- **Abuse caps** at the database: 5 sessions per user, lap numbers 1..60, sample index <= 4000, 60,000 samples per
+  session (trigger), enforced for browser clients; the service-role loader is exempt.
+- **The demo credentials are public by design** (shown on the login page). The demo account is an ordinary user:
+  it reads the shared sessions but cannot change or delete them, and it is capped like everyone else.
+- Secrets live in `.env` (git-ignored); only `.env.example` is committed. The browser bundle only gets the anon
+  key. The service-role key and `DATABASE_URL` stay on your machine and are never used by the web app.
+- Raw telemetry in `datalogs/` and the generated `out/` are git-ignored.
 
-```bash
-claude mcp add --transport http supabase "https://mcp.supabase.com/mcp?project_ref=iundqfggeellpfoajcig&read_only=true"
-```
+## Honest limits
 
-Run `/mcp` in Claude Code and sign in to Supabase (in Claude Desktop or claude.ai, add the same URL as a custom
-connector). Then paste the prompt block from [`docs/ENGINEER_PROMPT.md`](docs/ENGINEER_PROMPT.md) (section 2) as
-project instructions or as your first message, and ask e.g. *"What should I fix first in the car at Imola?"*.
-Five ready demo questions with the real answers are in [`docs/DEMO_QUESTIONS.md`](docs/DEMO_QUESTIONS.md).
-
-`read_only=true` runs SQL as Supabase's `supabase_read_only_user` in a read-only transaction: Claude can call the
-race-engineer functions (`list_sessions`, `get_lap_summary`, `corner_report`, `compare_laps`,
-`find_braking_zones`) but cannot change data. That role bypasses RLS, so it sees every loaded session; that's fine
-for this single-user demo, and the web UI always goes through RLS.
-
-Do not commit `.mcp.json`; the `claude mcp add` command above is the documented setup.
-
-## Import your own session
-
-- **Browser:** sign in, choose "Import session", and pick `session.json`, `laps.json` and `samples.csv` in the
-  unified format (template: `web/static/templates/unified/`). Imports use your own login, stay private to you, and
-  are capped at 5 sessions per user, 60 laps and 60,000 samples per session.
-- **CLI:** `parsers/normalize <file> --out out/<name>/`, then `loader/load.py out/<name>` (set `LOADER_OWNER_ID`;
-  add `LOADER_SHARED=true` to make a first load visible to every user).
-
-## Demo script
-
-1. Sign in to the web UI with the demo user.
-2. Session list: four sessions, two per device, in the same list.
-3. Open `lmu-imola-2026-04-13`: track map with the racing line coloured by speed, braking points on the map.
-4. Acceleration chart for the best lap (lap 6, 1:48.55); compare it with lap 3.
-5. Open `aim-streettriple-jb-0058`: same views on the bike, with lean angle in place of steering.
-6. In Claude: *"Look at my Imola session. Where am I losing time compared with my best lap, and what should I
-   change at the biggest braking zone?"*
+- The raw `.duckdb` / `.xrk` browser upload was cut: browser import takes the unified format only; raw logs go
+  through the CLI.
+- LMU has no real-world georeferencing (the game's coordinates are not lat/lon), so LMU gets no map backdrop; the
+  track map is drawn from local x/y.
+- The AIM logger on the Street Triple has no throttle, brake, gear or rpm channel (the UI and tools tolerate the
+  nulls; lean angle replaces steering, and braking zones fall back to longitudinal deceleration).
+- Open signup relies on Supabase's default auth rate limits; the demo project is not hardened for public scale.
